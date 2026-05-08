@@ -13,4 +13,4 @@ current initial structure :
 ├── results/        # CSV/JSON bench, traces nsys
 
 what to do next : 
-benchmark different models and see the 'faster' and more efficient ones on a tpu4 (google collab)
+benchmark different models and see the 'faster' and more efficient ones on a T4 GPU (Google Colab)
