@@ -10,9 +10,11 @@ Colab-runnable notebooks that build and export the team's shared benchmarking ut
 
 ## Source-of-truth rule
 
-**The notebooks are canonical.** The `.py` files are *generated artifacts*. To change `benchmark_inference`, edit the `%%writefile` cell in `01_loop_bench.ipynb`, re-run it, and commit both the notebook and the regenerated `.py`.
+**The notebooks are canonical.** The `.py` files under `utils/` are *generated artifacts*, **not tracked in git**. To change `benchmark_inference`, edit the `%%writefile` cell in `01_loop_bench.ipynb` and re-run it — commit only the notebook. The `.py` regenerates locally each time someone runs the notebook in Colab.
 
 Never edit `utils/loop_bench.py` (or `coco_loader.py`, `coco_eval.py`) directly — your change will be silently overwritten next time someone re-runs the notebook.
+
+**Bootstrap step:** before any script does `from utils.loop_bench import benchmark_inference`, the corresponding notebook's Export cell must have run at least once in the current Colab session to populate `utils/*.py`.
 
 ## Drive folder
 
