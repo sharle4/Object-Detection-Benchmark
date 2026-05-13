@@ -19,7 +19,7 @@ python -m models.detr.detr_r50.load   # or any other model below
 | DAB-DETR R50 | [arXiv:2201.12329](https://arxiv.org/abs/2201.12329) | 44M | 42.2 | HF Hub: `IDEA-Research/dab-detr-resnet-50` |
 | DN-DETR R50 | [arXiv:2203.01305](https://arxiv.org/abs/2203.01305) | 48M | 44.1 | Official repo (submodule) + Google Drive checkpoint |
 
-Param and mAP figures are as reported in each paper's R50 12-epoch baseline. Run each loader's `__main__` block on Colab T4 to record the actual measured param counts; benchmark mAP will be measured against COCO val2017 by the team's `utils/coco_eval.py` harness once that lands.
+Param and mAP figures are as reported in each paper's R50 12-epoch baseline. Run each loader's `__main__` block on Colab T4 to record the actual measured param counts; for measured COCO val2017 mAP + latency on T4, see the [Benchmarking](#benchmarking) section.
 
 ## API contract
 
@@ -30,7 +30,35 @@ def load_model() -> torch.nn.Module:
     """Returns a COCO-pretrained model in eval mode, on CUDA if available."""
 ```
 
-The `__main__` block prints the model id, device, parameter count (in millions), and the shapes of `logits` / `pred_boxes` (or, for DN-DETR, the output dict's keys) after a forward pass on a random `(1, 3, 800, 1200)` tensor.
+The `__main__` block prints the model id, device, parameter count (in millions), and the shapes of `logits` / `pred_boxes` after a forward pass on a random `(1, 3, 800, 1200)` tensor. DN-DETR returns an HF-shaped wrapper (see [DN-DETR setup](#dn-detr-setup)) so all five loaders share the same call/return contract.
+
+## Benchmarking
+
+Per-model and aggregated benchmarks live next to each loader:
+
+```bash
+# Single model — writes results/distill/<model>.json
+python -m models.detr.detr_r50.bench
+
+# All 5 models sequentially — also writes results/distill/baseline_detr_family.csv
+python -m models.detr.run_all_baselines
+```
+
+**Protocol (mandatory, hard-coded for cross-team comparability):**
+
+- Latency: single fixed image (image_id 0 of the seed=42 COCO subset, same tensor for all 5 models), 50 warmup iters, 1000 measured iters, `torch.cuda.Event` + `torch.cuda.synchronize()`, `torch.inference_mode()`. See `utils/loop_bench.py::benchmark_inference`.
+- mAP: COCO val2017, 2000-image seed=42 subset. See `utils/coco_eval.py::evaluate_map` + `detr_adapter`.
+- Batch size = 1, FP32, no compilation/quantization. Those are `optim/`'s job.
+
+**Outputs (under `results/distill/`, gitignored):**
+
+- `<model>.json` — per-model: params_M, mAP variants, latency (mean/std/p50/p95/p99/fps), timestamp.
+- `baseline_detr_family.csv` — aggregated 7-column summary: `model, params_M, mAP, latency_mean_ms, latency_std_ms, latency_p95_ms, fps`.
+- `baseline_log.txt` — appended human-readable log per run.
+
+A failure in one model (e.g., DN-DETR's checkpoint missing) does not block the others; the CSV simply omits the failed row.
+
+**Known caveat for Colab smoke verification:** `utils/coco_eval.py::detr_adapter` uses `softmax + per-query argmax` and drops the last logits dim as "no object" — correct for HF DETR (`facebook/detr-resnet-50`, 91 + 1 classes, softmax-trained) but may bias DN-DETR low (91 classes, sigmoid-focal-trained, native postproc uses topk over query×class). Compare DN-DETR's measured mAP against the paper figure (44.1) when first running on Colab; if it's noticeably below, the adapter — not the bench harness — is the culprit.
 
 ## DN-DETR setup
 
