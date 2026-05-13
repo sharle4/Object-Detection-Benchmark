@@ -34,7 +34,7 @@ N_ITERS = 1000
 N_IMAGES = 2000
 SEED = 42
 
-RESULTS_DIR = Path("results/distill")
+RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "distill"
 LOG_FILE = RESULTS_DIR / "baseline_log.txt"
 
 
@@ -63,13 +63,13 @@ def run_bench(model_name: str, load_model: Callable[[], torch.nn.Module]) -> Opt
     On failure, the traceback is appended to baseline_log.txt and no JSON is written
     (so a stale JSON cannot mask a failed run).
     """
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    ts = _now_iso()
-    _log(f"=== {ts}  model={model_name} ===")
-    _seed_all(SEED)
-
     model = None
+    ts = _now_iso()
     try:
+        RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+        _log(f"=== {ts}  model={model_name} ===")
+        _seed_all(SEED)
+
         model = load_model()
         params_M = sum(p.numel() for p in model.parameters()) / 1e6
         _log(f"params: {params_M:.1f}M")
