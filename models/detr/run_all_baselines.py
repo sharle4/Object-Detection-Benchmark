@@ -2,8 +2,9 @@
 
 Each model is run via _bench_common.run_bench, which writes results/distill/<name>.json
 on success and logs the traceback on failure (continuing with the next model).
-After all five attempts, this script reads every JSON that exists and writes
-results/distill/baseline_detr_family.csv with the required columns.
+After all five attempts, this script reads the JSON for each model that
+succeeded in this run and writes results/distill/baseline_detr_family.csv
+with the required columns (stale JSONs from prior runs are ignored).
 
 The (model_name, load_model) list below is the canonical row order in the CSV.
 """
@@ -48,9 +49,9 @@ def main() -> None:
 
     rows = []
     for name, _ in MODELS:
-        json_path = RESULTS_DIR / f"{name}.json"
-        if not json_path.exists():
+        if name not in succeeded:
             continue
+        json_path = RESULTS_DIR / f"{name}.json"
         data = json.loads(json_path.read_text(encoding="utf-8"))
         rows.append({k: data[k] for k in CSV_COLUMNS})
 
