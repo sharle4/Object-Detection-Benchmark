@@ -1,8 +1,15 @@
-"""Loader for DN-DETR R50 from vendored IDEA-Research/DN-DETR + Google Drive checkpoint."""
+"""Loader for DN-DETR R50 from vendored IDEA-Research/DN-DETR + Google Drive checkpoint.
+
+load_model() returns an HF-shaped wrapper: it accepts a pixel_values tensor and
+returns SimpleNamespace(logits, pred_boxes), matching the HF DETR-family models.
+This lets utils.loop_bench and utils.coco_eval.detr_adapter consume DN-DETR
+without any branching.
+"""
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 import torch
+from torch import nn
 
 VENDOR = Path(__file__).parent / "vendor"
 CHECKPOINT = Path(__file__).parent / "checkpoints" / "checkpoint.pth"
@@ -32,11 +39,30 @@ def _args() -> SimpleNamespace:
     )
 
 
+class _DnDetrHFShim(nn.Module):
+    """Wraps the vendor DN-DETR so callers can pass a pixel_values tensor and get
+    SimpleNamespace(logits, pred_boxes), matching the HF DETR-family contract."""
+
+    def __init__(self, inner: nn.Module):
+        super().__init__()
+        self.inner = inner
+
+    def forward(self, pixel_values: torch.Tensor):
+        b, _, h, w = pixel_values.shape
+        mask = torch.zeros(b, h, w, dtype=torch.bool, device=pixel_values.device)
+        samples = NestedTensor(pixel_values, mask)
+        out = self.inner(samples)
+        return SimpleNamespace(logits=out["pred_logits"], pred_boxes=out["pred_boxes"])
+
+
 def load_model() -> torch.nn.Module:
-    """Returns a COCO-pretrained DN-DETR R50 in eval mode, on CUDA if available."""
-    model, _, _ = build_DABDETR(_args())
+    """Returns DN-DETR R50 wrapped to match the HF DETR-family call/return
+    contract, in eval mode, on CUDA if available."""
+    inner, _, _ = build_DABDETR(_args())
     state = torch.load(CHECKPOINT, map_location="cpu")
-    model.load_state_dict(state["model"], strict=False)
+    inner.load_state_dict(state["model"], strict=False)
+    inner.eval()
+    model = _DnDetrHFShim(inner)
     model.eval()
     if torch.cuda.is_available():
         model = model.cuda()
@@ -47,13 +73,11 @@ if __name__ == "__main__":
     model = load_model()
     device = next(model.parameters()).device
     n_params = sum(p.numel() for p in model.parameters())
-    print(f"model: DN-DETR R50 (vendored)")
+    print(f"model: DN-DETR R50 (vendored, HF-shim wrapped)")
     print(f"device: {device}")
     print(f"params: {n_params / 1e6:.1f}M")
     x = torch.randn(1, 3, 800, 1200, device=device)
-    mask = torch.zeros(1, 800, 1200, dtype=torch.bool, device=device)
-    samples = NestedTensor(x, mask)
     with torch.no_grad():
-        out = model(samples)
-    keys = list(out.keys()) if isinstance(out, dict) else []
-    print(f"output keys: {keys}")
+        out = model(x)
+    print(f"logits: {tuple(out.logits.shape)}")
+    print(f"pred_boxes: {tuple(out.pred_boxes.shape)}")
