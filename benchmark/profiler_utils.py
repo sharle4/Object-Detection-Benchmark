@@ -334,12 +334,18 @@ def extract_top_kernels(
 
     rows = []
     for evt in events:
-        # Filter to events that have meaningful CUDA time
-        if evt.self_cuda_time_total > 0:
+        # Safely get self CUDA time (handle potential missing attribute in some torch versions)
+        self_cuda_ms = 0.0
+        if hasattr(evt, "self_cuda_time_total"):
+            self_cuda_ms = evt.self_cuda_time_total / 1000.0
+        elif hasattr(evt, "self_device_time_total"): # Backend-agnostic name in newer torch
+            self_cuda_ms = evt.self_device_time_total / 1000.0
+
+        if self_cuda_ms > 0:
             rows.append({
                 "kernel_name": evt.key,
-                "self_cuda_time_ms": evt.self_cuda_time_total / 1000.0,
-                "cpu_time_ms": evt.cpu_time_total / 1000.0,
+                "self_cuda_time_ms": self_cuda_ms,
+                "cpu_time_ms": evt.cpu_time_total / 1000.0 if hasattr(evt, "cpu_time_total") else 0.0,
                 "calls": evt.count,
                 "cuda_mem_mb": (
                     evt.cuda_memory_usage / (1024 * 1024)
@@ -388,8 +394,14 @@ def extract_submodule_times(
 
     for evt in events:
         if evt.key in times:
-            # self_cuda_time_total is in microseconds
-            times[evt.key] = evt.self_cuda_time_total / 1000.0
+            # Safely get self CUDA time (microseconds -> milliseconds)
+            if hasattr(evt, "self_cuda_time_total"):
+                times[evt.key] = evt.self_cuda_time_total / 1000.0
+            elif hasattr(evt, "self_device_time_total"):
+                times[evt.key] = evt.self_device_time_total / 1000.0
+            else:
+                # If no CUDA/Device time attribute is found, fallback to 0.0
+                times[evt.key] = 0.0
 
     return times
 
@@ -419,7 +431,13 @@ def extract_backbone_op_times(
 
     for evt in events:
         if evt.key in times:
-            times[evt.key] = evt.self_cuda_time_total / 1000.0
+            # Safely get self CUDA time
+            if hasattr(evt, "self_cuda_time_total"):
+                times[evt.key] = evt.self_cuda_time_total / 1000.0
+            elif hasattr(evt, "self_device_time_total"):
+                times[evt.key] = evt.self_device_time_total / 1000.0
+            else:
+                times[evt.key] = 0.0
 
     return times
 
