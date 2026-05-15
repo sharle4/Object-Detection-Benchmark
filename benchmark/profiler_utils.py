@@ -261,14 +261,25 @@ def create_profiler_context(
 
     def _trace_handler(prof_instance: Any) -> None:
         """Custom trace handler: exports both Chrome JSON and TensorBoard."""
-        # Chrome Tracing JSON — for Perfetto UI or chrome://tracing
-        prof_instance.export_chrome_trace(trace_path)
-        print(f"[profiler] Chrome trace exported: {trace_path}")
+        # 1. Chrome Tracing JSON — for Perfetto UI or chrome://tracing
+        # We do this first to have our predictable filename for the results package.
+        try:
+            prof_instance.export_chrome_trace(trace_path)
+            print(f"[profiler] Chrome trace exported: {trace_path}")
+        except RuntimeError as e:
+            # Some PyTorch versions (or Kineto) allow only one export.
+            print(f"[profiler] Note: Manual chrome trace export skipped/failed: {e}")
 
-        # TensorBoard — for interactive exploration
-        tb_handler = tensorboard_trace_handler(tb_dir)
-        tb_handler(prof_instance)
-        print(f"[profiler] TensorBoard logs exported: {tb_dir}")
+        # 2. TensorBoard — for interactive exploration
+        # tb_handler also calls export_chrome_trace internally.
+        try:
+            tb_handler = tensorboard_trace_handler(tb_dir)
+            tb_handler(prof_instance)
+            print(f"[profiler] TensorBoard logs exported: {tb_dir}")
+        except RuntimeError as e:
+            print(f"[profiler] Note: TensorBoard export skipped/failed: {e}")
+        except Exception as e:
+            print(f"[profiler] Warning: Unexpected error during TensorBoard export: {e}")
 
     prof = profile(
         activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA],
