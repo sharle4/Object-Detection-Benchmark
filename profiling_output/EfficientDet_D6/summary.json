@@ -1,0 +1,19 @@
+{
+    "model": "EfficientDet_D6",
+    "date": "2026-05-15",
+    "device": "Tesla T4",
+    "batch_size": 1,
+    "n_warmup": 5,
+    "n_measure": 30,
+    "latency_mean_ms": 404.021,
+    "latency_std_ms": 2.146,
+    "throughput_img_s": 2.48,
+    "gpu_memory_peak_mb": 1338.2,
+    "submodules_ms": {
+        "model.backbone": 219.287,
+        "model.fpn": 109.898,
+        "model.class_net": 32.706,
+        "model.box_net": 29.604,
+        "postproc_nms_overhead": 12.526
+    }
+}

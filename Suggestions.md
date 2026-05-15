@@ -1,0 +1,1 @@
+Lors de l'analyse des logs du modèle EfficientNet D4, je me suis rendu compte que la seconde opération  qui prenait le plus de temps etait la batch normalisation. Etant donné que le batch_size est de 1, cette opération se revelle donc étre inutile. On peut donc re

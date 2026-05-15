@@ -1,0 +1,19 @@
+{
+    "model": "FCOS_R50",
+    "date": "2026-05-15",
+    "device": "Tesla T4",
+    "batch_size": 1,
+    "n_warmup": 5,
+    "n_measure": 30,
+    "latency_mean_ms": 124.831,
+    "latency_std_ms": 12.303,
+    "throughput_img_s": 8.01,
+    "gpu_memory_peak_mb": 595.6,
+    "submodules_ms": {
+        "backbone.body": 61.375,
+        "head.regression_head": 25.069,
+        "head.classification_head": 23.595,
+        "backbone.fpn": 7.558,
+        "postproc_nms_overhead": 7.234
+    }
+}
