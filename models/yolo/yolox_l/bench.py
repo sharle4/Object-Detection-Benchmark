@@ -57,7 +57,8 @@ def main() -> dict:
     x = torch.randn(1, 3, 640, 640, device=device)
     lat = benchmark_inference(model, x, n_warmup=50, n_iters=1000)
 
-    ds = get_coco_val_subset_yolo(n_images=2000, img_size=640)
+    ds = get_coco_val_subset_yolo(n_images=2000, img_size=640,
+                                  channel_order="bgr", scale=1.0)
     mAP = evaluate_map(model, ds, output_adapter=yolox_adapter)
 
     result = {
