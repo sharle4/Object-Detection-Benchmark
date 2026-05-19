@@ -33,6 +33,11 @@ def load_model() -> torch.nn.Module:
         b"" if isinstance(cmd, str) and "pip install" in cmd
         else _real_check_output(cmd, **kw)
     )
+    _real_torch_load = torch.load
+    def _patched_torch_load(*args, **kwargs):
+        kwargs.setdefault("weights_only", False)
+        return _real_torch_load(*args, **kwargs)
+    torch.load = _patched_torch_load
     try:
         model = torch.hub.load(
             "WongKinYiu/yolov7",
@@ -42,6 +47,7 @@ def load_model() -> torch.nn.Module:
             trust_repo=True,
         )
     finally:
+        torch.load = _real_torch_load
         subprocess.check_output = _real_check_output
         sys.modules.update(saved_modules)
     model.fuse()

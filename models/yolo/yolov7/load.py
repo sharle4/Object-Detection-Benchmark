@@ -37,11 +37,13 @@ def load_model() -> torch.nn.Module:
     # our project's models/yolo/ package already registered in sys.modules.
     # Temporarily evict our models.* entries so hub imports resolve to YOLOv7's own
     # modules inside the hub cache directory.
-    # Three namespace/environment issues with torch.hub.load("WongKinYiu/yolov7"):
+    # Four issues with torch.hub.load("WongKinYiu/yolov7") in a modern environment:
     # 1. hubconf.py does `from models.yolo import Model` — collides with our models/yolo/.
     # 2. models/common.py does `from utils.datasets import letterbox` — collides with our utils/.
     # 3. hubconf.py calls check_requirements() which tries to pip-install numpy<1.24,
     #    incompatible with our numpy 2.x environment (model works fine without downgrade).
+    # 4. hubconf.py calls torch.load(path) without weights_only=False, which fails on
+    #    PyTorch 2.6+ because the checkpoint pickles the Model class itself.
     saved_modules = {k: v for k, v in sys.modules.items()
                      if k in ("models", "utils")
                      or k.startswith("models.") or k.startswith("utils.")}
@@ -52,6 +54,11 @@ def load_model() -> torch.nn.Module:
         b"" if isinstance(cmd, str) and "pip install" in cmd
         else _real_check_output(cmd, **kw)
     )
+    _real_torch_load = torch.load
+    def _patched_torch_load(*args, **kwargs):
+        kwargs.setdefault("weights_only", False)
+        return _real_torch_load(*args, **kwargs)
+    torch.load = _patched_torch_load
     try:
         model = torch.hub.load(
             "WongKinYiu/yolov7",
@@ -61,6 +68,7 @@ def load_model() -> torch.nn.Module:
             trust_repo=True,
         )
     finally:
+        torch.load = _real_torch_load
         subprocess.check_output = _real_check_output
         sys.modules.update(saved_modules)
     model.fuse()
