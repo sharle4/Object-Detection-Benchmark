@@ -1,10 +1,14 @@
-"""Loader for DAMO-YOLO-M, COCO-pretrained, from the official Alibaba release.
+"""Loader for DAMO-YOLO-M, COCO-pretrained.
 
 DAMO-YOLO has no pip package and no torch.hub entrypoint, so the source repo is
 vendored on first run (cloned into ./vendor/, gitignored). Weights are also
-downloaded on first run into ./checkpoints/ (gitignored). Both clones are pinned
-to a specific commit / release tag for reproducibility.
+downloaded on first run into ./checkpoints/ (gitignored).
+
+Note: the original 0.3.1 release (tinynasL20_M) has been removed from upstream —
+both the git tag and the GitHub-hosted weights URL now 404. We use the current
+master's tinynasL35_M variant instead, with weights re-hosted on HuggingFace.
 """
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,20 +16,21 @@ import torch
 
 MODEL_ID = "damo_yolo_m"
 DAMO_REPO_URL = "https://github.com/tinyvision/DAMO-YOLO.git"
-DAMO_TAG = "0.3.1"
 VENDOR = Path(__file__).parent / "vendor"
-CONFIG_REL = "configs/damoyolo_tinynasL20_M.py"
-WEIGHTS_URL = "https://github.com/tinyvision/DAMO-YOLO/releases/download/0.3.1/damoyolo_tinynasL20_M.pth"
-CHECKPOINT = Path(__file__).parent / "checkpoints" / "damoyolo_tinynasL20_M.pth"
+CONFIG_REL = "configs/damoyolo_tinynasL35_M.py"
+WEIGHTS_URL = "https://huggingface.co/Cwhgn/DAMO-YOLO-M/resolve/main/damoyolo_tinynasL35_M.pth"
+CHECKPOINT = Path(__file__).parent / "checkpoints" / "damoyolo_tinynasL35_M.pth"
 
 
 def _ensure_vendor() -> None:
     if VENDOR.exists() and (VENDOR / "damo").exists():
         return
+    # Clean up a partial/broken clone from a previous attempt (e.g. failed checkout).
+    if VENDOR.exists():
+        shutil.rmtree(VENDOR)
     VENDOR.parent.mkdir(parents=True, exist_ok=True)
     subprocess.check_call([
-        "git", "clone", "--depth", "1", "--branch", DAMO_TAG,
-        DAMO_REPO_URL, str(VENDOR),
+        "git", "clone", "--depth", "1", DAMO_REPO_URL, str(VENDOR),
     ])
 
 
