@@ -56,8 +56,10 @@ def damo_yolo_adapter(outputs, image_ids, image_sizes_hw, *,
 
     coco_preds = []
     for b, (img_id, (h_orig, w_orig)) in enumerate(zip(image_ids, image_sizes_hw)):
-        scores_b = cls_scores[b]  # (A, 80)
+        scores_b = cls_scores[b]  # (A, 81): older GFL head; col 0 is background
         boxes_b = bbox_preds[b]   # (A, 4) xyxy canvas
+        if scores_b.shape[-1] == 81:
+            scores_b = scores_b[:, 1:]  # drop background → (A, 80)
 
         max_scores, cls_ids = scores_b.max(dim=1)
         keep_mask = max_scores > conf_thr

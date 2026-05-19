@@ -62,6 +62,12 @@ def load_model() -> torch.nn.Module:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     with _chdir(VENDOR):
         config = parse_config(str(VENDOR / CONFIG_REL))
+        # The Cwhgn/DAMO-YOLO-M weights were trained with an older GFL head
+        # that emits num_classes+1 logits (background as class 0). Master's
+        # config has been refactored to 80 outputs; bump back to 81 so
+        # load_state_dict matches, then strip the background channel in the
+        # bench adapter (cls_scores[..., 1:]).
+        config.model.head["num_classes"] = 81
         model = build_local_model(config, device=device)
 
     CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
