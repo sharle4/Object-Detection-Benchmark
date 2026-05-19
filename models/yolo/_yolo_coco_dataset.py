@@ -1,10 +1,11 @@
 # TODO(P3->P1): This wrapper exists because utils/coco_loader.py::get_coco_val_subset
 # applies DETR-family preprocessing (shortest-side=800, ImageNet mean/std normalize),
-# which is wrong for YOLO inference. YOLO models expect a square 640x640 letterboxed
-# input normalized to [0, 1] (divide by 255, no per-channel mean/std).
+# which is wrong for YOLO inference. YOLOX (and YOLO-family models) expect a square
+# 640x640 letterboxed BGR float32 input with values in [0, 255] — no division by 255,
+# no ImageNet mean/std. This matches the official YOLOX preproc (yolox/data/data_augment.py).
 #
 # Once 02_coco_loader.ipynb exports a `get_coco_val_subset_yolo()` variant that does
-# letterboxing + 0-1 normalization, this wrapper can be deleted and every bench.py
+# letterboxing + BGR + [0,255] float, this wrapper can be deleted and every bench.py
 # in models/yolo/* can import from utils.coco_loader instead. Not blocking the MR;
 # raise on review.
 """YOLO-flavored COCO val2017 dataset wrapper.
@@ -14,9 +15,9 @@ Subclasses `utils.coco_loader.CocoSubsetDataset` so the same seed=42 sample of
 are directly comparable when computed on this subset.
 """
 from __future__ import annotations
+import numpy as np
 import torch
 from PIL import Image
-from torchvision.transforms import functional as TF
 
 from utils.coco_loader import CocoSubsetDataset
 
@@ -86,7 +87,9 @@ class CocoYoloDataset(CocoSubsetDataset):
         pil_img, anns = self.base[self._id_to_pos[img_id]]
         w_orig, h_orig = pil_img.size  # PIL is (W, H)
         canvas, r, pad_left, pad_top = letterbox(pil_img, new_size=self.img_size)
-        tensor = TF.to_tensor(canvas)  # already divides by 255 -> [0, 1]
+        # YOLOX expects BGR float32 in [0, 255] — match official yolox/data/data_augment.py::preproc.
+        arr = np.array(canvas)[:, :, ::-1]  # RGB -> BGR, HWC uint8
+        tensor = torch.from_numpy(arr.transpose(2, 0, 1).copy()).float()  # CHW, [0, 255]
         target = {
             "annotations": anns,
             "orig_size": (h_orig, w_orig),
