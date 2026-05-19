@@ -12,7 +12,7 @@ import torch
 
 MODEL_ID = "damo_yolo_m"
 DAMO_REPO_URL = "https://github.com/tinyvision/DAMO-YOLO.git"
-DAMO_COMMIT = "1f8feb0"  # tag 0.3.1
+DAMO_TAG = "0.3.1"
 VENDOR = Path(__file__).parent / "vendor"
 CONFIG_REL = "configs/damoyolo_tinynasL20_M.py"
 WEIGHTS_URL = "https://github.com/tinyvision/DAMO-YOLO/releases/download/0.3.1/damoyolo_tinynasL20_M.pth"
@@ -23,8 +23,10 @@ def _ensure_vendor() -> None:
     if VENDOR.exists() and (VENDOR / "damo").exists():
         return
     VENDOR.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.check_call(["git", "clone", DAMO_REPO_URL, str(VENDOR)])
-    subprocess.check_call(["git", "-C", str(VENDOR), "checkout", DAMO_COMMIT])
+    subprocess.check_call([
+        "git", "clone", "--depth", "1", "--branch", DAMO_TAG,
+        DAMO_REPO_URL, str(VENDOR),
+    ])
 
 
 def load_model() -> torch.nn.Module:
