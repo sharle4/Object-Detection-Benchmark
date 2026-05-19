@@ -23,7 +23,8 @@ def load_model() -> torch.nn.Module:
     if not CHECKPOINT.exists():
         torch.hub.download_url_to_file(WEIGHTS_URL, str(CHECKPOINT))
     saved_modules = {k: v for k, v in sys.modules.items()
-                     if k == "models" or k.startswith("models.")}
+                     if k in ("models", "utils")
+                     or k.startswith("models.") or k.startswith("utils.")}
     for k in saved_modules:
         del sys.modules[k]
     try:

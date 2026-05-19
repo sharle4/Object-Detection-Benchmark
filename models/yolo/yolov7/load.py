@@ -36,8 +36,13 @@ def load_model() -> torch.nn.Module:
     # our project's models/yolo/ package already registered in sys.modules.
     # Temporarily evict our models.* entries so hub imports resolve to YOLOv7's own
     # modules inside the hub cache directory.
+    # YOLOv7's hub code does `from models.yolo import Model` and
+    # `from utils.datasets import letterbox`, both of which collide with our
+    # project's models/ and utils/ packages. Evict both namespaces so hub
+    # imports resolve to YOLOv7's own modules in the hub cache directory.
     saved_modules = {k: v for k, v in sys.modules.items()
-                     if k == "models" or k.startswith("models.")}
+                     if k in ("models", "utils")
+                     or k.startswith("models.") or k.startswith("utils.")}
     for k in saved_modules:
         del sys.modules[k]
     try:
