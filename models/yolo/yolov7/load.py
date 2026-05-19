@@ -14,6 +14,7 @@ run in production.
 fusion). We call it explicitly before eval() so the benchmark sees the deploy
 graph, not the training graph.
 """
+import subprocess
 import sys
 import torch
 from pathlib import Path
@@ -36,15 +37,21 @@ def load_model() -> torch.nn.Module:
     # our project's models/yolo/ package already registered in sys.modules.
     # Temporarily evict our models.* entries so hub imports resolve to YOLOv7's own
     # modules inside the hub cache directory.
-    # YOLOv7's hub code does `from models.yolo import Model` and
-    # `from utils.datasets import letterbox`, both of which collide with our
-    # project's models/ and utils/ packages. Evict both namespaces so hub
-    # imports resolve to YOLOv7's own modules in the hub cache directory.
+    # Three namespace/environment issues with torch.hub.load("WongKinYiu/yolov7"):
+    # 1. hubconf.py does `from models.yolo import Model` — collides with our models/yolo/.
+    # 2. models/common.py does `from utils.datasets import letterbox` — collides with our utils/.
+    # 3. hubconf.py calls check_requirements() which tries to pip-install numpy<1.24,
+    #    incompatible with our numpy 2.x environment (model works fine without downgrade).
     saved_modules = {k: v for k, v in sys.modules.items()
                      if k in ("models", "utils")
                      or k.startswith("models.") or k.startswith("utils.")}
     for k in saved_modules:
         del sys.modules[k]
+    _real_check_output = subprocess.check_output
+    subprocess.check_output = lambda cmd, **kw: (
+        b"" if isinstance(cmd, str) and "pip install" in cmd
+        else _real_check_output(cmd, **kw)
+    )
     try:
         model = torch.hub.load(
             "WongKinYiu/yolov7",
@@ -54,6 +61,7 @@ def load_model() -> torch.nn.Module:
             trust_repo=True,
         )
     finally:
+        subprocess.check_output = _real_check_output
         sys.modules.update(saved_modules)
     model.fuse()
     model.eval()

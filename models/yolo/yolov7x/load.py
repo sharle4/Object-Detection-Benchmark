@@ -4,6 +4,7 @@ See models/yolo/yolov7/load.py for the RepConv reparameterization note; the same
 applies here (`model.fuse()` is called before `eval()` to collapse training-time
 parallel branches into the deploy-time 3x3 conv).
 """
+import subprocess
 import sys
 import torch
 from pathlib import Path
@@ -27,6 +28,11 @@ def load_model() -> torch.nn.Module:
                      or k.startswith("models.") or k.startswith("utils.")}
     for k in saved_modules:
         del sys.modules[k]
+    _real_check_output = subprocess.check_output
+    subprocess.check_output = lambda cmd, **kw: (
+        b"" if isinstance(cmd, str) and "pip install" in cmd
+        else _real_check_output(cmd, **kw)
+    )
     try:
         model = torch.hub.load(
             "WongKinYiu/yolov7",
@@ -36,6 +42,7 @@ def load_model() -> torch.nn.Module:
             trust_repo=True,
         )
     finally:
+        subprocess.check_output = _real_check_output
         sys.modules.update(saved_modules)
     model.fuse()
     model.eval()
