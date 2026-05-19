@@ -1,0 +1,21 @@
+# YOLO-family extra dependencies on top of models/detr/requirements-detr.txt.
+# Pinned for torch==2.4.1 / torchvision==0.19.1 / CUDA 12.1 (Colab T4).
+
+# YOLOX-{m,l,x}: official Megvii pip package; pulls in loguru, opencv-python,
+# tqdm, thop, ninja, tabulate as transitive deps.
+yolox==0.3.0
+
+# YOLOv7 (WongKinYiu): no pip package — torch.hub.load fetches the source.
+# pyyaml is required to parse cfg/training/*.yaml; scipy is required by the
+# loss module's linear_sum_assignment (loaded at import time even when only
+# doing inference).
+pyyaml==6.0.2
+scipy==1.13.1
+
+# DAMO-YOLO (Alibaba/tinyvision): vendored at first run; these are the
+# subset of its requirements.txt that aren't already covered above.
+easydict==1.13
+terminaltables==3.1.10
+loguru==0.7.2
+opencv-python==4.10.0.84
+einops==0.8.0

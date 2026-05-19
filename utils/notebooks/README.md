@@ -7,6 +7,9 @@ Colab-runnable notebooks that build and export the team's shared benchmarking ut
 1. Open `00_setup_colab.ipynb` in Colab. Paste the GitLab repo URL in the config cell. Run all cells.
 2. Open any of `01_loop_bench.ipynb`, `02_coco_loader.ipynb`, `03_coco_eval.ipynb` (any order; `03` calls `get_coco_val_subset` from `02` so 02's Export cell must run first).
 3. Each notebook's Export cell (`%%writefile`) writes the canonical `.py` to `utils/`. After that, any teammate can `from utils.loop_bench import benchmark_inference` etc. anywhere in the repo.
+4. Orchestration notebooks run the per-family bench scripts and aggregate results:
+   - `04_run_detr_benches.ipynb` — runs `models/detr/<model>/bench.py` for the 5 DETR-family models, writes `results/distill/`.
+   - `05_run_yolo_benches.ipynb` — runs `models/yolo/<model>/bench.py` for the 6 YOLO-family models (YOLOX-{m,l,x}, YOLOv7, YOLOv7-X, DAMO-YOLO-M), writes `results/yolo/`.
 
 ## Source-of-truth rule
 
