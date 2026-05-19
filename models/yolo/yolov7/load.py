@@ -14,6 +14,7 @@ run in production.
 fusion). We call it explicitly before eval() so the benchmark sees the deploy
 graph, not the training graph.
 """
+import sys
 import torch
 from pathlib import Path
 
@@ -31,13 +32,24 @@ def load_model() -> torch.nn.Module:
     CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
     if not CHECKPOINT.exists():
         torch.hub.download_url_to_file(WEIGHTS_URL, str(CHECKPOINT))
-    model = torch.hub.load(
-        "WongKinYiu/yolov7",
-        "custom",
-        path_or_model=str(CHECKPOINT),
-        autoshape=False,
-        trust_repo=True,
-    )
+    # YOLOv7's hubconf.py does `from models.yolo import Model`, which collides with
+    # our project's models/yolo/ package already registered in sys.modules.
+    # Temporarily evict our models.* entries so hub imports resolve to YOLOv7's own
+    # modules inside the hub cache directory.
+    saved_modules = {k: v for k, v in sys.modules.items()
+                     if k == "models" or k.startswith("models.")}
+    for k in saved_modules:
+        del sys.modules[k]
+    try:
+        model = torch.hub.load(
+            "WongKinYiu/yolov7",
+            "custom",
+            path_or_model=str(CHECKPOINT),
+            autoshape=False,
+            trust_repo=True,
+        )
+    finally:
+        sys.modules.update(saved_modules)
     model.fuse()
     model.eval()
     if torch.cuda.is_available():

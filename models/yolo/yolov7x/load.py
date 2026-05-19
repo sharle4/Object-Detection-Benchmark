@@ -4,6 +4,7 @@ See models/yolo/yolov7/load.py for the RepConv reparameterization note; the same
 applies here (`model.fuse()` is called before `eval()` to collapse training-time
 parallel branches into the deploy-time 3x3 conv).
 """
+import sys
 import torch
 from pathlib import Path
 
@@ -21,13 +22,20 @@ def load_model() -> torch.nn.Module:
     CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
     if not CHECKPOINT.exists():
         torch.hub.download_url_to_file(WEIGHTS_URL, str(CHECKPOINT))
-    model = torch.hub.load(
-        "WongKinYiu/yolov7",
-        "custom",
-        path_or_model=str(CHECKPOINT),
-        autoshape=False,
-        trust_repo=True,
-    )
+    saved_modules = {k: v for k, v in sys.modules.items()
+                     if k == "models" or k.startswith("models.")}
+    for k in saved_modules:
+        del sys.modules[k]
+    try:
+        model = torch.hub.load(
+            "WongKinYiu/yolov7",
+            "custom",
+            path_or_model=str(CHECKPOINT),
+            autoshape=False,
+            trust_repo=True,
+        )
+    finally:
+        sys.modules.update(saved_modules)
     model.fuse()
     model.eval()
     if torch.cuda.is_available():
