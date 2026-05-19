@@ -8,11 +8,27 @@ Note: the original 0.3.1 release (tinynasL20_M) has been removed from upstream â
 both the git tag and the GitHub-hosted weights URL now 404. We use the current
 master's tinynasL35_M variant instead, with weights re-hosted on HuggingFace.
 """
+import contextlib
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 import torch
+
+
+@contextlib.contextmanager
+def _chdir(path: Path):
+    """DAMO-YOLO configs reference NAS structure files via CWD-relative paths
+    (e.g. './damo/base_models/backbones/nas_backbones/tinynas_L35_kxkx.txt'),
+    so the config + model build must run with CWD=VENDOR.
+    """
+    prev = os.getcwd()
+    os.chdir(path)
+    try:
+        yield
+    finally:
+        os.chdir(prev)
 
 MODEL_ID = "damo_yolo_m"
 DAMO_REPO_URL = "https://github.com/tinyvision/DAMO-YOLO.git"
@@ -43,9 +59,10 @@ def load_model() -> torch.nn.Module:
     from damo.config.base import parse_config  # noqa: E402
     from damo.detectors.detector import build_local_model  # noqa: E402
 
-    config = parse_config(str(VENDOR / CONFIG_REL))
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = build_local_model(config, device=device)
+    with _chdir(VENDOR):
+        config = parse_config(str(VENDOR / CONFIG_REL))
+        model = build_local_model(config, device=device)
 
     CHECKPOINT.parent.mkdir(parents=True, exist_ok=True)
     if not CHECKPOINT.exists():
