@@ -11,23 +11,35 @@ The (model_name, load_model) list below is the canonical row order in the CSV.
 from __future__ import annotations
 import csv
 import gc
+import importlib
 import json
+from typing import Callable
 
 import torch
 
 from models.detr._bench_common import RESULTS_DIR, _log, _now_iso, run_bench
-from models.detr.detr_r50.load import load_model as load_detr_r50
-from models.detr.deformable_detr_r50.load import load_model as load_deformable_detr_r50
-from models.detr.conditional_detr_r50.load import load_model as load_conditional_detr_r50
-from models.detr.dab_detr_r50.load import load_model as load_dab_detr_r50
-from models.detr.dn_detr_r50.load import load_model as load_dn_detr_r50
+
+
+def _lazy(module_path: str) -> Callable[[], torch.nn.Module]:
+    """Defer `from <module_path> import load_model` until run_bench calls it.
+
+    Importing a loader can fail (e.g. DAB-DETR needs transformers>=4.49.0). Doing
+    it at module top would abort the whole batch before any model runs; doing it
+    inside this thunk lets run_bench's try/except isolate the failure to one row,
+    honoring the "a failure in one model does not block the others" contract.
+    """
+    def _load() -> torch.nn.Module:
+        mod = importlib.import_module(module_path)
+        return mod.load_model()
+    return _load
+
 
 MODELS = [
-    ("detr_r50",             load_detr_r50),
-    ("deformable_detr_r50",  load_deformable_detr_r50),
-    ("conditional_detr_r50", load_conditional_detr_r50),
-    ("dab_detr_r50",         load_dab_detr_r50),
-    ("dn_detr_r50",          load_dn_detr_r50),
+    ("detr_r50",             _lazy("models.detr.detr_r50.load")),
+    ("deformable_detr_r50",  _lazy("models.detr.deformable_detr_r50.load")),
+    ("conditional_detr_r50", _lazy("models.detr.conditional_detr_r50.load")),
+    ("dab_detr_r50",         _lazy("models.detr.dab_detr_r50.load")),
+    ("dn_detr_r50",          _lazy("models.detr.dn_detr_r50.load")),
 ]
 
 CSV_PATH = RESULTS_DIR / "baseline_detr_family.csv"

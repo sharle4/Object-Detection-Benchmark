@@ -32,7 +32,7 @@ Everyone uses the same path. ~1.5 GB total; downloaded once per teammate.
 ```
 torch==2.4.1
 torchvision==0.19.1
-transformers==4.46.3
+transformers==4.49.0
 timm==1.0.11
 pycocotools==2.0.8
 matplotlib==3.9.2
