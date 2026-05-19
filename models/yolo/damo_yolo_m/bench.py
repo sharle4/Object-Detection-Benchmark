@@ -56,10 +56,8 @@ def damo_yolo_adapter(outputs, image_ids, image_sizes_hw, *,
 
     coco_preds = []
     for b, (img_id, (h_orig, w_orig)) in enumerate(zip(image_ids, image_sizes_hw)):
-        scores_b = cls_scores[b]  # (A, 81): older GFL head; col 0 is background
+        scores_b = cls_scores[b]  # (A, 80): col i = COCO class i
         boxes_b = bbox_preds[b]   # (A, 4) xyxy canvas
-        if scores_b.shape[-1] == 81:
-            scores_b = scores_b[:, 1:]  # drop background → (A, 80), col i = COCO i
 
         max_scores, cls_ids = scores_b.max(dim=1)
         keep_mask = max_scores > conf_thr
@@ -96,11 +94,7 @@ def damo_yolo_adapter(outputs, image_ids, image_sizes_hw, *,
 
 
 def _adapter_from_boxlist(outputs, image_ids, image_sizes_hw, *, img_size: int = 640):
-    """Fallback path when DAMO returns a list of BoxList (already post-NMS).
-
-    Labels here follow the older 81-channel convention (0=background,
-    1..80=COCO classes), so we subtract 1 to get standard 0-indexed COCO.
-    """
+    """Fallback path when DAMO returns a list of BoxList (already post-NMS)."""
     coco_preds = []
     for bl, img_id, (h_orig, w_orig) in zip(outputs, image_ids, image_sizes_hw):
         if bl is None or len(bl) == 0:
@@ -117,7 +111,7 @@ def _adapter_from_boxlist(outputs, image_ids, image_sizes_hw, *, img_size: int =
             y1 = max(0.0, min((y1 - pad_top) / r, float(h_orig)))
             x2 = max(0.0, min((x2 - pad_left) / r, float(w_orig)))
             y2 = max(0.0, min((y2 - pad_top) / r, float(h_orig)))
-            cls_idx = int(c) - 1  # 1-indexed (background=0) → 0-indexed COCO 80
+            cls_idx = int(c)
             if not 0 <= cls_idx < 80:
                 continue
             coco_preds.append({
