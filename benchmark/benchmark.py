@@ -51,6 +51,7 @@ from benchmark.models_setup import (
     DetectionModelWrapper,
     build_model,
     get_all_model_names,
+    get_p6_model_names,
     inject_backbone_op_hooks,
 )
 from benchmark.profiler_utils import (
@@ -90,8 +91,8 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Examples:\n"
-            "  python -m benchmark.benchmark                          # Full run\n"
-            "  python -m benchmark.benchmark --models faster_rcnn_r50 # Single model\n"
+            "  python -m benchmark.benchmark --models p6              # P6 models\n"
+            "  python -m benchmark.benchmark --models rtdetr_hf_r50   # Single model\n"
             "  python -m benchmark.benchmark --bench-iters 100        # Quick test\n"
             "  python -m benchmark.benchmark --skip-profiler          # Timing only\n"
         ),
@@ -112,10 +113,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--models",
         type=str,
-        default="all",
+        default="p6",
         help=(
             "Comma-separated list of model names to benchmark. "
-            f"Options: {', '.join(get_all_model_names())}, all. Default: all"
+            f"Options: {', '.join(get_all_model_names())}, p6, all. Default: p6"
         ),
     )
     parser.add_argument(
@@ -172,8 +173,13 @@ def _resolve_model_list(models_arg: str) -> List[str]:
     ValueError
         If any model name is not recognized.
     """
-    if models_arg.strip().lower() == "all":
+    normalized = models_arg.strip().lower()
+    if normalized == "all":
         return get_all_model_names()
+    if normalized == "p6":
+        return get_p6_model_names()
+    if normalized == "p6_hf":
+        return ["rtdetr_hf_r18", "rtdetr_hf_r50", "rtdetr_hf_r101"]
 
     names = [n.strip() for n in models_arg.split(",")]
     valid_names = set(get_all_model_names())
@@ -303,7 +309,7 @@ def _create_results_zip(output_dir: str) -> str:
 
 def _run_profiler_pass(
     wrapper: DetectionModelWrapper,
-    image: List[torch.Tensor],
+    prepared_inputs: Any,
     output_dir: str,
 ) -> Dict[str, Any]:
     """Run the torch.profiler pass for a single model.
@@ -340,7 +346,7 @@ def _run_profiler_pass(
     print(f"[benchmark] Running torch.profiler ({total_steps} steps)...")
     with torch.no_grad(), prof:
         for step in range(total_steps):
-            _ = wrapper.model(image)
+            _ = wrapper.run(prepared_inputs)
             prof.step()
 
     # Extract sub-module times and top kernels
@@ -358,7 +364,7 @@ def _run_profiler_pass(
     print(f"[benchmark] Running backbone op profiling ({bb_total_steps} steps)...")
     with torch.no_grad(), bb_prof:
         for step in range(bb_total_steps):
-            _ = wrapper.model(image)
+            _ = wrapper.run(prepared_inputs)
             bb_prof.step()
 
     backbone_op_times = extract_backbone_op_times(bb_prof)
@@ -440,22 +446,23 @@ def main() -> None:
 
         # --- Build model ---
         wrapper = build_model(model_name, device)
+        prepared_inputs = wrapper.prepare_inputs(image)
         print(f"  Model: {wrapper.name}")
         print(f"  Sub-module hooks: {wrapper.submodule_labels}")
 
         # --- Warmup ---
-        warmup(wrapper.model, image, n_iters=args.warmup_iters)
+        warmup(wrapper.run, prepared_inputs, n_iters=args.warmup_iters)
 
         # --- CUDA Event Benchmark ---
         latencies, mean_ms, std_ms = run_cuda_event_benchmark(
-            wrapper.model, image, n_iters=args.bench_iters
+            wrapper.run, prepared_inputs, n_iters=args.bench_iters
         )
         all_latencies[wrapper.name] = latencies
 
         # --- Profiler Pass ---
         prof_result: Optional[Dict[str, Any]] = None
         if not args.skip_profiler:
-            prof_result = _run_profiler_pass(wrapper, image, args.output_dir)
+            prof_result = _run_profiler_pass(wrapper, prepared_inputs, args.output_dir)
             profiler_results[wrapper.name] = prof_result
 
         # --- Print Summary ---

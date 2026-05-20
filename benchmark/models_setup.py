@@ -1,516 +1,625 @@
 """
-models_setup.py — Model Construction, Wrappers, and Hook Injection
-===================================================================
+models_setup.py - Model construction, wrappers, and hook injection.
 
-This module provides a unified interface for loading, wrapping, and
-instrumenting the three torchvision detection models used in this benchmark:
+This version contains the P6 detector set:
+- RT-DETR R18/R50/R101 from Hugging Face
+- DINO R50 via MMDetection
+- Co-DETR via MMDetection
 
-1. Faster R-CNN with ResNet-50-FPN backbone  (v1, COCO-pretrained)
-2. Faster R-CNN with ResNet-101-FPN backbone (v1, COCO-pretrained)
-3. Mask R-CNN with ResNet-50-FPN backbone    (v1, COCO-pretrained)
-
-Hook Injection Strategy
------------------------
-All three models inherit from ``GeneralizedRCNN``, which decomposes inference
-into a fixed sequence of sub-modules:
-
-    Input Image → Backbone.body → Backbone.fpn → RPN → RoI Heads → Detections
-                                                         ↓ (Mask R-CNN only)
-                                                      Mask Head
-
-We exploit this shared structure by attaching ``register_forward_pre_hook``
-and ``register_forward_hook`` pairs to each sub-module. The pre-hook opens
-a ``torch.profiler.record_function(label)`` context, and the post-hook closes
-it. This creates named regions in the profiler trace WITHOUT modifying any
-model source code.
-
-Why hooks and not manual wrapping?
-    Manual wrapping (calling ``model.backbone(x)`` then ``model.rpn(x, ...)``)
-    would require replicating torchvision's internal logic for tensor
-    transformations, target handling, and loss computation. Hooks are
-    non-invasive and work regardless of internal API changes.
-
-Why v1 architectures (not v2)?
-    All three models must use fully COCO-pretrained weights. Using v1
-    (``fasterrcnn_resnet50_fpn``, ``fasterrcnn_resnet101_fpn``,
-    ``maskrcnn_resnet50_fpn``) ensures native pretrained weights are
-    available for all variants. This is critical because randomly
-    initialized RPN/head weights produce garbage proposals that saturate
-    ``post_nms_top_n``, artificially inflating RoI Head latency.
+The older Faster R-CNN builder is kept as a compatibility/sanity baseline.
 """
 
 from __future__ import annotations
 
+import os
 import warnings
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple, Type
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type
 
+import numpy as np
 import torch
 import torch.nn as nn
+from PIL import Image
 from torch.utils.hooks import RemovableHandle
+from torchvision import transforms as T
 
-# We suppress FutureWarning from torchvision about deprecated weight enums.
+# Hugging Face
+from transformers import (
+    AutoModelForZeroShotObjectDetection,
+    AutoProcessor,
+    RTDetrForObjectDetection,
+    RTDetrImageProcessor,
+)
+
+# MMDetection is optional at import time so HF-only benchmarks still work.
+try:
+    from mmdet.apis import DetInferencer
+except Exception:  # pragma: no cover - depends on local/Colab environment
+    DetInferencer = None  # type: ignore[assignment]
+
 with warnings.catch_warnings():
     warnings.filterwarnings("ignore", category=FutureWarning)
     import torchvision.models.detection as det_models
 
 
-# ============================================================================
-# Data Structures
-# ============================================================================
+COCO_GROUNDING_PROMPT = (
+    "person. bicycle. car. motorcycle. airplane. bus. train. truck. boat. "
+    "traffic light. fire hydrant. stop sign. parking meter. bench. bird. cat. "
+    "dog. horse. sheep. cow. elephant. bear. zebra. giraffe. backpack. "
+    "umbrella. handbag. tie. suitcase. frisbee. skis. snowboard. sports ball. "
+    "kite. baseball bat. baseball glove. skateboard. surfboard. tennis racket. "
+    "bottle. wine glass. cup. fork. knife. spoon. bowl. banana. apple. "
+    "sandwich. orange. broccoli. carrot. hot dog. pizza. donut. cake. chair. "
+    "couch. potted plant. bed. dining table. toilet. tv. laptop. mouse. remote. "
+    "keyboard. cell phone. microwave. oven. toaster. sink. refrigerator. book. "
+    "clock. vase. scissors. teddy bear. hair drier. toothbrush."
+)
+
+# Environment variables used for MMDetection models. This avoids hard-coding
+# local checkpoint paths in the repo.
+DINO_CONFIG_ENV = "DSAI_DINO_CONFIG"
+DINO_CHECKPOINT_ENV = "DSAI_DINO_CHECKPOINT"
+CODETR_CONFIG_ENV = "DSAI_CODETR_CONFIG"
+CODETR_CHECKPOINT_ENV = "DSAI_CODETR_CHECKPOINT"
+
+# MMDetection's DetInferencer can resolve model aliases for many model-zoo
+# entries. If it cannot in your environment, set the env vars above to explicit
+# config/checkpoint paths.
+DEFAULT_DINO_MODEL = "dino-4scale_r50_8xb2-12e_coco"
+DEFAULT_CODETR_CONFIG = "projects/CO-DETR/configs/codino/co_dino_5scale_r50_8xb2_1x_coco.py"
+
+
+def _to_device_tree(obj: Any, device: torch.device) -> Any:
+    if torch.is_tensor(obj):
+        return obj.to(device)
+    if isinstance(obj, dict):
+        return {k: _to_device_tree(v, device) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return type(obj)(_to_device_tree(v, device) for v in obj)
+    return obj
+
+
+def _tensor_to_pil(image_tensor: torch.Tensor) -> Image.Image:
+    return T.ToPILImage()(image_tensor.detach().cpu())
+
+
+def _tensor_to_numpy_hwc(image_tensor: torch.Tensor) -> np.ndarray:
+    arr = image_tensor.detach().cpu().permute(1, 2, 0).numpy()
+    arr = np.clip(arr * 255.0, 0, 255).astype(np.uint8)
+    return arr
+
+
+# =============================================================================
+# Data structures
+# =============================================================================
+
+@dataclass(frozen=True)
+class HookTarget:
+    label: str
+    candidates: Tuple[str, ...]
+    optional: bool = False
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    name: str
+    short_name: str
+    paradigm: str
+    has_mask_head: bool
+    hook_targets: Tuple[HookTarget, ...]
 
 
 @dataclass
 class DetectionModelWrapper:
-    """Container for a torchvision detection model and its profiling metadata.
-
-    Attributes
-    ----------
-    name : str
-        Human-readable model name (e.g., "Faster R-CNN (R50-FPN)").
-    short_name : str
-        Machine-friendly identifier (e.g., "faster_rcnn_r50").
-    model : nn.Module
-        The torchvision detection model, already in ``eval()`` mode.
-    paradigm : str
-        Architectural paradigm: ``"two-stage"`` for all three models.
-    has_mask_head : bool
-        Whether the model includes a mask prediction branch.
-    submodule_labels : List[str]
-        Ordered list of ``record_function`` labels attached via hooks.
-    hook_handles : List[RemovableHandle]
-        Handles for all registered hooks, used for cleanup.
-    """
-
     name: str
     short_name: str
     model: nn.Module
-    paradigm: str = "two-stage"
+    paradigm: str
     has_mask_head: bool = False
     submodule_labels: List[str] = field(default_factory=list)
     hook_handles: List[RemovableHandle] = field(default_factory=list)
+    prepare_inputs_fn: Optional[Callable[[List[torch.Tensor]], Any]] = None
+    run_fn: Optional[Callable[[Any], Any]] = None
+
+    def prepare_inputs(self, image: List[torch.Tensor]) -> Any:
+        if self.prepare_inputs_fn is None:
+            return image
+        return self.prepare_inputs_fn(image)
+
+    def run(self, prepared_inputs: Any) -> Any:
+        if self.run_fn is None:
+            return self.model(prepared_inputs)
+        return self.run_fn(prepared_inputs)
 
     def cleanup(self) -> None:
-        """Remove all registered hooks and free GPU memory.
-
-        This should be called between model evaluations to ensure hooks
-        from one model do not interfere with the next, and to release
-        VRAM on the T4's 16 GB budget.
-        """
         for handle in self.hook_handles:
             handle.remove()
         self.hook_handles.clear()
-
-        # Delete the model and reclaim GPU memory
         del self.model
-        torch.cuda.empty_cache()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
 
-# ============================================================================
-# Hook Injection — Core Mechanism
-# ============================================================================
-
+# =============================================================================
+# Generic hook injection
+# =============================================================================
 
 def _make_pre_hook(label: str) -> Callable:
-    """Create a forward pre-hook that opens a ``record_function`` context.
-
-    The pre-hook stores the context manager on the module instance as
-    ``module._profiler_ctx``. The corresponding post-hook (``_post_hook``)
-    closes this context.
-
-    Parameters
-    ----------
-    label : str
-        The label for the profiler region (e.g., ``"Backbone"``).
-        This string appears in Chrome Tracing and TensorBoard traces.
-
-    Returns
-    -------
-    Callable
-        A hook function compatible with ``register_forward_pre_hook``.
-
-    Notes
-    -----
-    Thread safety: This approach is NOT thread-safe. It assumes
-    single-threaded, sequential inference (batch_size=1), which is
-    guaranteed by our micro-benchmark protocol.
-    """
     def hook(module: nn.Module, input: Any) -> None:
-        # ``record_function`` is a lightweight annotation mechanism in
-        # torch.profiler. It creates a named region in the execution trace
-        # that encompasses all operations between __enter__ and __exit__.
         module._profiler_ctx = torch.profiler.record_function(label)
         module._profiler_ctx.__enter__()
-
     return hook
 
 
 def _post_hook(module: nn.Module, input: Any, output: Any) -> None:
-    """Forward hook that closes the ``record_function`` context.
-
-    Must be paired with a pre-hook created by ``_make_pre_hook``.
-    The context manager stored on ``module._profiler_ctx`` is closed
-    here, marking the end of the labeled profiler region.
-
-    Parameters
-    ----------
-    module : nn.Module
-        The module this hook is registered to.
-    input : Any
-        Module input (unused, required by hook signature).
-    output : Any
-        Module output (unused, required by hook signature).
-    """
-    # Close the profiler context opened by the pre-hook.
-    # This is safe because we guarantee sequential, single-threaded execution.
     if hasattr(module, "_profiler_ctx"):
         module._profiler_ctx.__exit__(None, None, None)
         del module._profiler_ctx
+
+
+def _resolve_target_module(model: nn.Module, candidates: Sequence[str]) -> nn.Module:
+    for cand in candidates:
+        if "." in cand:
+            try:
+                node: nn.Module = model
+                for part in cand.split("."):
+                    node = getattr(node, part)
+                if isinstance(node, nn.Module):
+                    return node
+            except Exception:
+                pass
+        else:
+            if hasattr(model, cand):
+                node = getattr(model, cand)
+                if isinstance(node, nn.Module):
+                    return node
+
+    lowered = [c.lower() for c in candidates]
+    for name, module in model.named_modules():
+        lname = name.lower()
+        if any(c in lname for c in lowered):
+            return module
+
+    raise AttributeError(f"Could not resolve any target among: {candidates}")
+
+
+def inject_hooks_from_spec(
+    model: nn.Module,
+    hook_targets: Sequence[HookTarget],
+) -> Tuple[List[RemovableHandle], List[str]]:
+    handles: List[RemovableHandle] = []
+    labels: List[str] = []
+
+    for target in hook_targets:
+        try:
+            submodule = _resolve_target_module(model, target.candidates)
+        except AttributeError:
+            if target.optional:
+                print(f"[hooks] Optional target not found, skipping: {target.label}")
+                continue
+            raise
+
+        h_pre = submodule.register_forward_pre_hook(_make_pre_hook(target.label))
+        h_post = submodule.register_forward_hook(_post_hook)
+        handles.extend([h_pre, h_post])
+        labels.append(target.label)
+
+    return handles, labels
 
 
 def inject_submodule_hooks(
     model: nn.Module,
     has_mask_head: bool = False,
 ) -> Tuple[List[RemovableHandle], List[str]]:
-    """Attach ``record_function`` hooks to the major sub-modules of a
-    ``GeneralizedRCNN``-based detection model.
+    if hasattr(model, "_benchmark_spec"):
+        spec: ModelSpec = model._benchmark_spec
+        return inject_hooks_from_spec(model, spec.hook_targets)
 
-    This function targets the following sub-modules, which are common to
-    all three benchmark models:
-
-    - ``model.backbone.body``  → ``"Backbone"``   (ResNet feature extractor)
-    - ``model.backbone.fpn``   → ``"FPN"``         (Feature Pyramid Network)
-    - ``model.rpn``            → ``"RPN"``         (Region Proposal Network)
-    - ``model.roi_heads``      → ``"RoI-Heads"``   (Box classification + regression)
-
-    For Mask R-CNN, an additional hook is added:
-    - ``model.roi_heads.mask_head`` → ``"Mask-Head"``
-
-    Parameters
-    ----------
-    model : nn.Module
-        A torchvision detection model (Faster R-CNN or Mask R-CNN).
-    has_mask_head : bool
-        If True, also hooks the mask prediction branch.
-
-    Returns
-    -------
-    handles : List[RemovableHandle]
-        Hook handles that can be used to remove the hooks later.
-    labels : List[str]
-        Ordered list of the ``record_function`` label strings.
-
-    Raises
-    ------
-    AttributeError
-        If the model does not have the expected sub-module structure
-        (i.e., is not a ``GeneralizedRCNN``).
-    """
-    handles: List[RemovableHandle] = []
-    labels: List[str] = []
-
-    # --- Define the sub-module → label mapping ---
-    # The order here determines the order in profiling output and charts.
-    submodule_map: List[Tuple[str, nn.Module]] = [
-        ("Backbone", model.backbone.body),
-        ("FPN", model.backbone.fpn),
-        ("RPN", model.rpn),
-        ("RoI-Heads", model.roi_heads),
+    hook_targets = [
+        HookTarget("Backbone", ("backbone.body",)),
+        HookTarget("FPN", ("backbone.fpn",)),
+        HookTarget("RPN", ("rpn",)),
+        HookTarget("RoI-Heads", ("roi_heads",)),
     ]
-
-    # Mask R-CNN has an additional mask prediction branch inside roi_heads.
-    # We hook it separately to isolate mask computation cost.
-    if has_mask_head and hasattr(model.roi_heads, "mask_head"):
-        submodule_map.append(("Mask-Head", model.roi_heads.mask_head))
-    if has_mask_head and hasattr(model.roi_heads, "mask_predictor"):
-        submodule_map.append(("Mask-Predictor", model.roi_heads.mask_predictor))
-
-    for label, submodule in submodule_map:
-        h_pre = submodule.register_forward_pre_hook(_make_pre_hook(label))
-        h_post = submodule.register_forward_hook(_post_hook)
-        handles.extend([h_pre, h_post])
-        labels.append(label)
-
-    return handles, labels
+    if has_mask_head:
+        hook_targets += [
+            HookTarget("Mask-Head", ("roi_heads.mask_head",)),
+            HookTarget("Mask-Predictor", ("roi_heads.mask_predictor",)),
+        ]
+    return inject_hooks_from_spec(model, hook_targets)
 
 
-def inject_backbone_op_hooks(
-    model: nn.Module,
-) -> Tuple[List[RemovableHandle], List[str]]:
-    """Attach fine-grained hooks within the backbone to classify operations.
+def inject_backbone_op_hooks(model: nn.Module) -> Tuple[List[RemovableHandle], List[str]]:
+    root_candidates = getattr(
+        model,
+        "_benchmark_op_root",
+        ("backbone", "backbone.body", "model.backbone", "encoder", "decoder"),
+    )
+    root = _resolve_target_module(model, root_candidates)
 
-    This walks all sub-modules of ``model.backbone.body`` and attaches
-    ``record_function`` hooks to specific layer types:
-
-    - ``nn.Conv2d``       → ``"Backbone::Conv2d"``
-    - ``nn.BatchNorm2d``  → ``"Backbone::BatchNorm2d"``
-    - ``nn.ReLU``         → ``"Backbone::ReLU"``
-
-    This enables measuring how much of the backbone's total time is spent
-    on convolutions vs. normalization vs. activations.
-
-    Parameters
-    ----------
-    model : nn.Module
-        A torchvision detection model.
-
-    Returns
-    -------
-    handles : List[RemovableHandle]
-        Hook handles for cleanup.
-    labels : List[str]
-        Unique label strings used (deduplicated).
-
-    Notes
-    -----
-    Attaching hooks to every individual layer introduces measurable overhead
-    (typically 2-5% on a T4). This is acceptable for profiling but should be
-    disabled during the CUDA Event timing pass to avoid contaminating latency
-    measurements.
-    """
     handles: List[RemovableHandle] = []
-    label_set: set = set()
+    labels_seen: Dict[str, None] = {}
 
-    # Map nn.Module types to human-readable operation labels
     type_to_label: Dict[Type[nn.Module], str] = {
-        nn.Conv2d: "Backbone::Conv2d",
-        nn.BatchNorm2d: "Backbone::BatchNorm2d",
-        nn.ReLU: "Backbone::ReLU",
+        nn.Conv2d: "Conv2d",
+        nn.BatchNorm2d: "BatchNorm2d",
+        nn.ReLU: "ReLU",
+        nn.SiLU: "SiLU",
+        nn.GELU: "GELU",
+        nn.LayerNorm: "LayerNorm",
+        nn.Linear: "Linear",
+        nn.MultiheadAttention: "MultiheadAttention",
     }
 
-    backbone_body = model.backbone.body
-
-    for name, submodule in backbone_body.named_modules():
-        for module_type, label in type_to_label.items():
+    for _, submodule in root.named_modules():
+        for module_type, op_name in type_to_label.items():
             if isinstance(submodule, module_type):
-                h_pre = submodule.register_forward_pre_hook(
-                    _make_pre_hook(label)
-                )
+                label = f"Backbone::{op_name}"
+                h_pre = submodule.register_forward_pre_hook(_make_pre_hook(label))
                 h_post = submodule.register_forward_hook(_post_hook)
                 handles.extend([h_pre, h_post])
-                label_set.add(label)
-                break  # A module matches at most one type
+                labels_seen[label] = None
+                break
 
-    return handles, sorted(label_set)
-
-
-# ============================================================================
-# Model Builders
-# ============================================================================
+    return handles, sorted(labels_seen.keys())
 
 
-def _build_model_on_device(
-    model: nn.Module, device: torch.device
-) -> nn.Module:
-    """Move model to device and set to eval mode.
+# =============================================================================
+# Common builders
+# =============================================================================
 
-    Parameters
-    ----------
-    model : nn.Module
-        The model to prepare.
-    device : torch.device
-        Target device.
-
-    Returns
-    -------
-    nn.Module
-        The model in eval mode on the target device.
-    """
+def _build_model_on_device(model: nn.Module, device: torch.device) -> nn.Module:
     model = model.to(device)
     model.eval()
     return model
 
 
+def _attach_spec(model: nn.Module, spec: ModelSpec, op_root: Tuple[str, ...]) -> nn.Module:
+    model._benchmark_spec = spec
+    model._benchmark_op_root = op_root
+    return model
+
+
+def _hf_rtdetr_spec(short_name: str, display_name: str) -> ModelSpec:
+    return ModelSpec(
+        name=display_name,
+        short_name=short_name,
+        paradigm="transformer",
+        has_mask_head=False,
+        hook_targets=(
+            HookTarget("Backbone", ("backbone", "model.backbone")),
+            HookTarget("Encoder", ("encoder", "model.encoder", "transformer.encoder"), optional=True),
+            HookTarget("Decoder", ("decoder", "model.decoder", "transformer.decoder"), optional=True),
+            HookTarget("Head", ("class_embed", "bbox_embed", "bbox_head", "head", "query_head"), optional=True),
+            HookTarget("PostProcess", ("post_process", "postprocess", "nms"), optional=True),
+        ),
+    )
+
+
+def _build_rtdetr_hf_variant(
+    device: torch.device,
+    model_id: str,
+    short_name: str,
+    display_name: str,
+) -> DetectionModelWrapper:
+    processor = RTDetrImageProcessor.from_pretrained(model_id)
+    model = RTDetrForObjectDetection.from_pretrained(model_id)
+    model = _build_model_on_device(model, device)
+
+    def prepare_inputs(image: List[torch.Tensor]) -> Dict[str, torch.Tensor]:
+        pil = _tensor_to_pil(image[0])
+        inputs = processor(images=pil, return_tensors="pt")
+        return _to_device_tree(inputs, device)
+
+    def run_fn(inputs: Dict[str, torch.Tensor]) -> Any:
+        return model(**inputs)
+
+    spec = _hf_rtdetr_spec(short_name=short_name, display_name=display_name)
+    model = _attach_spec(model, spec, ("backbone", "model.backbone"))
+    handles, labels = inject_submodule_hooks(model, has_mask_head=False)
+
+    return DetectionModelWrapper(
+        name=spec.name,
+        short_name=spec.short_name,
+        model=model,
+        paradigm=spec.paradigm,
+        has_mask_head=False,
+        submodule_labels=labels,
+        hook_handles=handles,
+        prepare_inputs_fn=prepare_inputs,
+        run_fn=run_fn,
+    )
+
+
+def _resolve_mmdet_model_and_weights(
+    default_model: str,
+    config_env: str,
+    checkpoint_env: str,
+    require_checkpoint: bool = False,
+) -> Tuple[str, Optional[str]]:
+    model_or_config = os.environ.get(config_env, default_model)
+    checkpoint = os.environ.get(checkpoint_env)
+
+    if require_checkpoint and not checkpoint:
+        raise RuntimeError(
+            f"Missing checkpoint for this MMDetection model. Set {checkpoint_env} "
+            f"to your .pth checkpoint path. You can also set {config_env} to the "
+            f"matching config path. Current default config/model is: {model_or_config}"
+        )
+
+    return model_or_config, checkpoint
+
+
+def _build_mmdet_inferencer_wrapper(
+    device: torch.device,
+    model_or_config: str,
+    checkpoint_path: Optional[str],
+    spec: ModelSpec,
+    op_root: Tuple[str, ...],
+) -> DetectionModelWrapper:
+    if DetInferencer is None:
+        raise ImportError(
+            "MMDetection is not importable. Install openmim/mmengine/mmcv/mmdet "
+            "before running DINO or Co-DETR."
+        )
+
+    inferencer_kwargs: Dict[str, Any] = {
+        "model": model_or_config,
+        "device": str(device),
+    }
+    if checkpoint_path:
+        inferencer_kwargs["weights"] = checkpoint_path
+
+    inferencer = DetInferencer(**inferencer_kwargs)
+    model = inferencer.model
+    model = _build_model_on_device(model, device)
+
+    def prepare_inputs(image: List[torch.Tensor]) -> np.ndarray:
+        # DetInferencer expects a CPU image/array and owns the MMDetection
+        # preprocessing pipeline. This measures MMDetection end-to-end inference.
+        return _tensor_to_numpy_hwc(image[0])
+
+    def run_fn(image_np: np.ndarray) -> Any:
+        return inferencer(image_np, return_vis=False, no_save_pred=True)
+
+    model = _attach_spec(model, spec, op_root)
+    handles, labels = inject_submodule_hooks(model, has_mask_head=False)
+
+    return DetectionModelWrapper(
+        name=spec.name,
+        short_name=spec.short_name,
+        model=model,
+        paradigm=spec.paradigm,
+        has_mask_head=False,
+        submodule_labels=labels,
+        hook_handles=handles,
+        prepare_inputs_fn=prepare_inputs,
+        run_fn=run_fn,
+    )
+
+
+# =============================================================================
+# Torchvision baseline
+# =============================================================================
+
 def build_faster_rcnn_r50(device: torch.device) -> DetectionModelWrapper:
-    """Build Faster R-CNN with ResNet-50-FPN backbone (COCO-pretrained, v1).
-
-    Uses ``fasterrcnn_resnet50_fpn(weights='DEFAULT')`` which loads weights
-    pretrained on MS COCO. The v1 architecture is chosen for strict weight
-    parity across all three benchmark models.
-
-    Parameters
-    ----------
-    device : torch.device
-        Target device (``cuda`` or ``cpu``).
-
-    Returns
-    -------
-    DetectionModelWrapper
-        Wrapped model ready for hook injection and benchmarking.
-    """
-    print("[models] Loading Faster R-CNN (ResNet-50-FPN, v1, COCO weights)...")
     model = det_models.fasterrcnn_resnet50_fpn(weights="DEFAULT")
     model = _build_model_on_device(model, device)
-
-    handles, labels = inject_submodule_hooks(model, has_mask_head=False)
-
-    return DetectionModelWrapper(
+    spec = ModelSpec(
         name="Faster R-CNN (R50-FPN)",
         short_name="faster_rcnn_r50",
-        model=model,
         paradigm="two-stage",
+        has_mask_head=False,
+        hook_targets=(
+            HookTarget("Backbone", ("backbone.body",)),
+            HookTarget("FPN", ("backbone.fpn",)),
+            HookTarget("RPN", ("rpn",)),
+            HookTarget("RoI-Heads", ("roi_heads",)),
+        ),
+    )
+    model = _attach_spec(model, spec, ("backbone.body",))
+    handles, labels = inject_submodule_hooks(model, has_mask_head=False)
+    return DetectionModelWrapper(
+        name=spec.name,
+        short_name=spec.short_name,
+        model=model,
+        paradigm=spec.paradigm,
         has_mask_head=False,
         submodule_labels=labels,
         hook_handles=handles,
     )
 
 
-def build_faster_rcnn_r101(device: torch.device) -> DetectionModelWrapper:
-    """Build Faster R-CNN with ResNet-101-FPN backbone (COCO-pretrained, v1).
+# =============================================================================
+# P6: RT-DETR variants from Hugging Face
+# =============================================================================
 
-    Uses ``fasterrcnn_resnet101_fpn(weights='DEFAULT')`` — the natively
-    available v1 variant with full COCO-pretrained weights for both the
-    backbone AND the detection head.
+def build_rtdetr_hf_r18(device: torch.device) -> DetectionModelWrapper:
+    return _build_rtdetr_hf_variant(
+        device=device,
+        model_id="PekingU/rtdetr_r18vd",
+        short_name="rtdetr_hf_r18",
+        display_name="RT-DETR (HF, R18)",
+    )
 
-    This is critical: using pretrained head weights ensures the RPN
-    generates realistic proposals. A randomly initialized RPN would
-    saturate ``post_nms_top_n``, artificially inflating RoI Head latency
-    and invalidating the benchmark.
 
-    Parameters
-    ----------
-    device : torch.device
-        Target device.
+def build_rtdetr_hf_r50(device: torch.device) -> DetectionModelWrapper:
+    return _build_rtdetr_hf_variant(
+        device=device,
+        model_id="PekingU/rtdetr_r50vd",
+        short_name="rtdetr_hf_r50",
+        display_name="RT-DETR (HF, R50)",
+    )
 
-    Returns
-    -------
-    DetectionModelWrapper
-        Wrapped model ready for benchmarking.
-    """
-    print("[models] Loading Faster R-CNN (ResNet-101-FPN, v1, COCO weights)...")
 
-    # torchvision does NOT have a `fasterrcnn_resnet101_fpn` function in all
-    # versions. We check and fall back to manual construction if needed.
-    if hasattr(det_models, "fasterrcnn_resnet101_fpn"):
-        model = det_models.fasterrcnn_resnet101_fpn(weights="DEFAULT")
-    else:
-        # Fallback: construct manually using resnet_fpn_backbone utility.
-        # NOTE: This path uses a pretrained ResNet-101 backbone but the
-        # detection head will have default (Xavier) initialization.
-        # The user was warned about this in the plan, but in practice
-        # torchvision >= 0.12 includes fasterrcnn_resnet101_fpn.
-        warnings.warn(
-            "fasterrcnn_resnet101_fpn not found in torchvision. "
-            "Falling back to manual construction with pretrained backbone "
-            "but randomly initialized detection head. Latency measurements "
-            "may be affected — see METHODOLOGY.md for details.",
-            UserWarning,
-            stacklevel=2,
-        )
-        from torchvision.models.detection.backbone_utils import resnet_fpn_backbone
-        from torchvision.models import ResNet101_Weights
+def build_rtdetr_hf_r101(device: torch.device) -> DetectionModelWrapper:
+    return _build_rtdetr_hf_variant(
+        device=device,
+        model_id="PekingU/rtdetr_r101vd",
+        short_name="rtdetr_hf_r101",
+        display_name="RT-DETR (HF, R101)",
+    )
 
-        backbone = resnet_fpn_backbone(
-            backbone_name="resnet101",
-            weights=ResNet101_Weights.DEFAULT,
-        )
-        model = det_models.FasterRCNN(backbone, num_classes=91)
 
+# Backward-compatible name used by the previous code.
+def build_rtdetr_hf(device: torch.device) -> DetectionModelWrapper:
+    return build_rtdetr_hf_r50(device)
+
+
+# =============================================================================
+# Optional: Grounding DINO from Hugging Face
+# =============================================================================
+
+def build_grounding_dino_hf(device: torch.device) -> DetectionModelWrapper:
+    model_id = "IDEA-Research/grounding-dino-tiny"
+    processor = AutoProcessor.from_pretrained(model_id)
+    model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id)
     model = _build_model_on_device(model, device)
 
+    def prepare_inputs(image: List[torch.Tensor]) -> Dict[str, torch.Tensor]:
+        pil = _tensor_to_pil(image[0])
+        inputs = processor(images=pil, text=COCO_GROUNDING_PROMPT, return_tensors="pt")
+        return _to_device_tree(inputs, device)
+
+    def run_fn(inputs: Dict[str, torch.Tensor]) -> Any:
+        return model(**inputs)
+
+    spec = ModelSpec(
+        name="Grounding DINO (HF, tiny)",
+        short_name="grounding_dino_hf_tiny",
+        paradigm="transformer",
+        has_mask_head=False,
+        hook_targets=(
+            HookTarget("Backbone", ("backbone", "model.backbone")),
+            HookTarget("Text-Encoder", ("text_encoder", "language_model", "bert"), optional=True),
+            HookTarget("Encoder", ("encoder", "transformer.encoder"), optional=True),
+            HookTarget("Decoder", ("decoder", "transformer.decoder"), optional=True),
+            HookTarget("Head", ("bbox_embed", "class_embed", "head"), optional=True),
+            HookTarget("PostProcess", ("post_process", "postprocess", "nms"), optional=True),
+        ),
+    )
+    model = _attach_spec(model, spec, ("backbone", "model.backbone"))
     handles, labels = inject_submodule_hooks(model, has_mask_head=False)
 
     return DetectionModelWrapper(
-        name="Faster R-CNN (R101-FPN)",
-        short_name="faster_rcnn_r101",
+        name=spec.name,
+        short_name=spec.short_name,
         model=model,
-        paradigm="two-stage",
+        paradigm=spec.paradigm,
         has_mask_head=False,
         submodule_labels=labels,
         hook_handles=handles,
+        prepare_inputs_fn=prepare_inputs,
+        run_fn=run_fn,
     )
 
 
-def build_mask_rcnn_r50(device: torch.device) -> DetectionModelWrapper:
-    """Build Mask R-CNN with ResNet-50-FPN backbone (COCO-pretrained, v1).
+# =============================================================================
+# P6: DINO and Co-DETR via MMDetection
+# =============================================================================
 
-    Uses ``maskrcnn_resnet50_fpn(weights='DEFAULT')`` with full COCO
-    pretrained weights. Compared to Faster R-CNN R50, this model adds:
-
-    - ``roi_heads.mask_roi_pool``: RoIAlign for mask features
-    - ``roi_heads.mask_head``: 4× Conv layers for mask prediction
-    - ``roi_heads.mask_predictor``: Final 1×1 conv for per-class masks
-
-    The mask branch is the key differentiator. By comparing Mask R-CNN
-    to Faster R-CNN (both with R50), we can precisely isolate the
-    computational cost of instance segmentation.
-
-    Parameters
-    ----------
-    device : torch.device
-        Target device.
-
-    Returns
-    -------
-    DetectionModelWrapper
-        Wrapped model ready for benchmarking.
-    """
-    print("[models] Loading Mask R-CNN (ResNet-50-FPN, v1, COCO weights)...")
-    model = det_models.maskrcnn_resnet50_fpn(weights="DEFAULT")
-    model = _build_model_on_device(model, device)
-
-    handles, labels = inject_submodule_hooks(model, has_mask_head=True)
-
-    return DetectionModelWrapper(
-        name="Mask R-CNN (R50-FPN)",
-        short_name="mask_rcnn_r50",
-        model=model,
-        paradigm="two-stage",
-        has_mask_head=True,
-        submodule_labels=labels,
-        hook_handles=handles,
+def build_dino_mmdet_r50(device: torch.device) -> DetectionModelWrapper:
+    model_or_config, checkpoint = _resolve_mmdet_model_and_weights(
+        default_model=DEFAULT_DINO_MODEL,
+        config_env=DINO_CONFIG_ENV,
+        checkpoint_env=DINO_CHECKPOINT_ENV,
+        require_checkpoint=False,
+    )
+    spec = ModelSpec(
+        name="DINO (MMDetection, R50 4-scale)",
+        short_name="dino_mmdet_r50",
+        paradigm="transformer",
+        has_mask_head=False,
+        hook_targets=(
+            HookTarget("Backbone", ("backbone",)),
+            HookTarget("Neck", ("neck", "fpn"), optional=True),
+            HookTarget("Encoder", ("encoder", "query_head.transformer.encoder", "transformer.encoder"), optional=True),
+            HookTarget("Decoder", ("decoder", "query_head.transformer.decoder", "transformer.decoder"), optional=True),
+            HookTarget("Head", ("bbox_head", "query_head", "head"), optional=True),
+            HookTarget("PostProcess", ("postprocess", "post_process", "nms"), optional=True),
+        ),
+    )
+    return _build_mmdet_inferencer_wrapper(
+        device=device,
+        model_or_config=model_or_config,
+        checkpoint_path=checkpoint,
+        spec=spec,
+        op_root=("backbone",),
     )
 
 
-# ============================================================================
-# Registry — Convenient Access to All Models
-# ============================================================================
+def build_codetr_mmdet(device: torch.device) -> DetectionModelWrapper:
+    model_or_config, checkpoint = _resolve_mmdet_model_and_weights(
+        default_model=DEFAULT_CODETR_CONFIG,
+        config_env=CODETR_CONFIG_ENV,
+        checkpoint_env=CODETR_CHECKPOINT_ENV,
+        require_checkpoint=True,
+    )
+    spec = ModelSpec(
+        name="Co-DETR (MMDetection, R50)",
+        short_name="co_detr_mmdet_r50",
+        paradigm="transformer",
+        has_mask_head=False,
+        hook_targets=(
+            HookTarget("Backbone", ("backbone",)),
+            HookTarget("Neck", ("neck", "fpn"), optional=True),
+            HookTarget("Encoder", ("encoder", "query_head.transformer.encoder", "transformer.encoder"), optional=True),
+            HookTarget("Decoder", ("decoder", "query_head.transformer.decoder", "transformer.decoder"), optional=True),
+            HookTarget("Head", ("query_head", "bbox_head", "roi_head", "rpn_head", "head"), optional=True),
+            HookTarget("PostProcess", ("postprocess", "post_process", "nms"), optional=True),
+        ),
+    )
+    return _build_mmdet_inferencer_wrapper(
+        device=device,
+        model_or_config=model_or_config,
+        checkpoint_path=checkpoint,
+        spec=spec,
+        op_root=("backbone",),
+    )
 
-# Maps short names to builder functions for CLI argument parsing.
+
+# =============================================================================
+# Registry
+# =============================================================================
+
 MODEL_REGISTRY: Dict[str, Callable[[torch.device], DetectionModelWrapper]] = {
+    # Sanity/baseline model retained for compatibility.
     "faster_rcnn_r50": build_faster_rcnn_r50,
-    "faster_rcnn_r101": build_faster_rcnn_r101,
-    "mask_rcnn_r50": build_mask_rcnn_r50,
+
+    # P6 required models.
+    "rtdetr_hf_r18": build_rtdetr_hf_r18,
+    "rtdetr_hf_r50": build_rtdetr_hf_r50,
+    "rtdetr_hf_r101": build_rtdetr_hf_r101,
+    "dino_mmdet_r50": build_dino_mmdet_r50,
+    "co_detr_mmdet_r50": build_codetr_mmdet,
+
+    # Optional extra, not a replacement for DINO.
+    "grounding_dino_hf_tiny": build_grounding_dino_hf,
+
+    # Backward-compatible old key.
+    "co_detr_mmdet": build_codetr_mmdet,
 }
 
 
-def get_all_model_names() -> List[str]:
-    """Return all registered model short names.
+P6_MODEL_NAMES: Tuple[str, ...] = (
+    "rtdetr_hf_r18",
+    "rtdetr_hf_r50",
+    "rtdetr_hf_r101",
+    "dino_mmdet_r50",
+    "co_detr_mmdet_r50",
+)
 
-    Returns
-    -------
-    List[str]
-        Sorted list of model identifiers.
-    """
+
+def get_all_model_names() -> List[str]:
     return sorted(MODEL_REGISTRY.keys())
 
 
-def build_model(
-    name: str, device: torch.device
-) -> DetectionModelWrapper:
-    """Build a model by its short name.
+def get_p6_model_names() -> List[str]:
+    return list(P6_MODEL_NAMES)
 
-    Parameters
-    ----------
-    name : str
-        Model identifier (e.g., ``"faster_rcnn_r50"``). Must be a key
-        in ``MODEL_REGISTRY``.
-    device : torch.device
-        Target device.
 
-    Returns
-    -------
-    DetectionModelWrapper
-        The constructed and instrumented model.
-
-    Raises
-    ------
-    ValueError
-        If ``name`` is not in the registry.
-    """
+def build_model(name: str, device: torch.device) -> DetectionModelWrapper:
     if name not in MODEL_REGISTRY:
         available = ", ".join(get_all_model_names())
-        raise ValueError(
-            f"Unknown model '{name}'. Available models: {available}"
-        )
+        raise ValueError(f"Unknown model '{name}'. Available models: {available}")
     return MODEL_REGISTRY[name](device)

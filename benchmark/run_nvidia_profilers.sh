@@ -30,6 +30,8 @@ set -euo pipefail
 # Configuration
 OUTPUT_DIR="./outputs/nvidia_profiles"
 BENCH_SCRIPT="benchmark.benchmark"
+BENCH_MODELS="${BENCH_MODELS:-p6_hf}"
+NCU_MODEL="${NCU_MODEL:-rtdetr_hf_r50}"
 mkdir -p "${OUTPUT_DIR}"
 
 echo "=============================================="
@@ -64,6 +66,7 @@ if command -v nsys &> /dev/null; then
         --force-overwrite=true \
         --stats=true \
         python -m ${BENCH_SCRIPT} \
+            --models ${BENCH_MODELS} \
             --bench-iters 100 \
             --warmup-iters 20 \
             --skip-profiler \
@@ -109,7 +112,7 @@ if command -v ncu &> /dev/null; then
         --output "${OUTPUT_DIR}/ncu_benchmark" \
         --force-overwrite \
         python -m ${BENCH_SCRIPT} \
-            --models faster_rcnn_r50 \
+            --models ${NCU_MODEL} \
             --bench-iters 5 \
             --warmup-iters 50 \
             --skip-profiler \
@@ -148,6 +151,7 @@ if command -v py-spy &> /dev/null; then
         --format speedscope \
         --subprocesses \
         -- python -m ${BENCH_SCRIPT} \
+            --models ${BENCH_MODELS} \
             --bench-iters 100 \
             --warmup-iters 20 \
             --skip-profiler \

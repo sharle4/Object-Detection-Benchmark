@@ -39,12 +39,20 @@ PALETTE = {
     "RoI-Heads": "#F44336",       # Red
     "Mask-Head": "#9C27B0",       # Purple
     "Mask-Predictor": "#E91E63",  # Pink
+    "Neck": "#4CAF50",
+    "Encoder": "#FF9800",
+    "Decoder": "#F44336",
+    "Head": "#9C27B0",
+    "PostProcess": "#607D8B",
 }
 
 BACKBONE_OP_PALETTE = {
     "Conv2d": "#1976D2",
     "BatchNorm2d": "#388E3C",
     "ReLU": "#F57C00",
+    "LayerNorm": "#8E24AA",
+    "Linear": "#3949AB",
+    "MultiheadAttention": "#00897B",
 }
 
 # Apply global seaborn/matplotlib settings

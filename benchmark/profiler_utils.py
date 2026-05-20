@@ -28,7 +28,7 @@ Why separate CUDA Events from torch.profiler?
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -48,8 +48,8 @@ from torch.profiler import (
 
 
 def warmup(
-    model: nn.Module,
-    image: List[torch.Tensor],
+    runner: Callable[[Any], Any],
+    prepared_inputs: Any,
     n_iters: int = 50,
 ) -> None:
     """Run warmup inference passes to stabilize GPU performance.
@@ -86,7 +86,7 @@ def warmup(
     print(f"[profiler] Running {n_iters} warmup iterations...")
     with torch.no_grad():
         for i in range(n_iters):
-            _ = model(image)
+            _ = runner(prepared_inputs)
             # Synchronize to ensure each warmup pass actually completes
             # on the GPU before starting the next one.
             torch.cuda.synchronize()
@@ -99,8 +99,8 @@ def warmup(
 
 
 def run_cuda_event_benchmark(
-    model: nn.Module,
-    image: List[torch.Tensor],
+    runner: Callable[[Any], Any],
+    prepared_inputs: Any,
     n_iters: int = 1000,
 ) -> Tuple[np.ndarray, float, float]:
     """Run the closed-loop micro-benchmark using CUDA Events.
@@ -171,7 +171,7 @@ def run_cuda_event_benchmark(
             start_event.record()
 
             # --- Model Forward Pass ---
-            _ = model(image)
+            _ = runner(prepared_inputs)
 
             # Record end timestamp on the GPU
             end_event.record()
@@ -425,7 +425,16 @@ def extract_backbone_op_times(
     Dict[str, float]
         Mapping from operation label to total CUDA time (ms).
     """
-    op_labels = ["Backbone::Conv2d", "Backbone::BatchNorm2d", "Backbone::ReLU"]
+    op_labels = [
+        "Backbone::Conv2d",
+        "Backbone::BatchNorm2d",
+        "Backbone::ReLU",
+        "Backbone::SiLU",
+        "Backbone::GELU",
+        "Backbone::LayerNorm",
+        "Backbone::Linear",
+        "Backbone::MultiheadAttention",
+    ]
     events = prof.key_averages()
     times: Dict[str, float] = {label: 0.0 for label in op_labels}
 
