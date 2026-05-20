@@ -23,6 +23,11 @@ Source data: `results/distill/baseline_detr_family.csv`, the per-model component
 | deformable_detr_r50   | 40.1 | 0.410 | 0.584 | 263.3 | 267.1 |  3.8 |
 | dn_detr_r50           | —    | —     | —     | —     | —     | —    |
 
+![alt text](detr_r50.png)
+![alt text](cond_detr_r50.png)
+![alt text](dab_detr_r50.png)
+![alt text](defo_detr_r50.png)
+
 ## Per-model component breakdown (EfficientDet-style charts)
 
 See `results/distill/<model>_component_latency.png`. Submodules timed via forward hooks:
@@ -34,7 +39,8 @@ What the breakdowns show:
 - **Deformable-DETR (protocol, no kernel)** — encoder dominates dramatically because every encoder layer runs the pure-Python multi-scale-deformable-attention fallback. This is the only DETR variant whose breakdown is encoder-heavy in this regime.
 - **Deformable-DETR (kernel-accelerated, `ninja` JIT)** — the encoder shrinks ~3×, putting Deformable-DETR back in the ~80–100 ms range and the same shape as the other DETR variants. See `results/distill/deformable_detr_r50_protocol_vs_kernel.png`. mAP is unchanged: it is genuinely the same model, just compiled.
 
-## Cross-architecture context — EfficientDet-D4 (teammate's chart)
+![alt text](defo_detr_cuda_vs_nokernel.png)
+
 
 Reading the EfficientDet-D4 breakdown teammate shared: total ≈ 70.1 + 40.8 + 9.3 + 7.8 + 7.0 ≈ **135 ms / image** on the same T4 protocol. Two takeaways:
 
