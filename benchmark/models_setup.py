@@ -70,12 +70,24 @@ DEFAULT_CODETR_CONFIG = "projects/CO-DETR/configs/codino/co_dino_5scale_r50_8xb2
 
 
 def _to_device_tree(obj: Any, device: torch.device) -> Any:
+    """Move tensors / Hugging Face BatchFeature objects to the target device."""
     if torch.is_tensor(obj):
         return obj.to(device)
-    if isinstance(obj, dict):
+
+    # Handles transformers.BatchFeature / BatchEncoding returned by processors.
+    to_method = getattr(obj, "to", None)
+    if callable(to_method):
+        try:
+            return to_method(device)
+        except Exception:
+            pass
+
+    if hasattr(obj, "items"):
         return {k: _to_device_tree(v, device) for k, v in obj.items()}
+
     if isinstance(obj, (list, tuple)):
         return type(obj)(_to_device_tree(v, device) for v in obj)
+
     return obj
 
 
