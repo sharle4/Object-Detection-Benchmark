@@ -4,7 +4,8 @@
 # expected channel order / scaling / mean-std differs:
 #   - YOLOX:     BGR, [0, 255],   no mean/std       (yolox/data/data_augment.py)
 #   - YOLOv7:    RGB, [0, 1],     no mean/std       (test.py: img.float() / 255.0)
-#   - DAMO-YOLO: BGR, [0, 255],   ImageNet mean/std (damo/utils/preprocess.py)
+#   - DAMO-YOLO: RGB, [0, 255],   no mean/std       (damo/config/augmentations.py
+#                                                    test_transform mean=0, std=1)
 # CocoYoloDataset exposes channel_order/scale/mean/std so each bench picks its own.
 #
 # Once 02_coco_loader.ipynb exports a `get_coco_val_subset_yolo()` variant with the

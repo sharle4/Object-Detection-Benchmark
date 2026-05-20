@@ -131,12 +131,12 @@ def main() -> dict:
     x = torch.randn(1, 3, 640, 640, device=device)
     lat = benchmark_inference(model, x, n_warmup=50, n_iters=1000)
 
-    # DAMO-YOLO uses BGR + ImageNet mean/std in [0, 255] scale (see damo/utils/preprocess.py).
+    # DAMO-YOLO L35_M expects RGB in [0, 255] with no mean/std normalization
+    # (see damo/config/augmentations.py: test_transform uses image_mean=[0,0,0],
+    # image_std=[1,1,1], and tools/demo.py loads as RGB via PIL .convert('RGB')).
     ds = get_coco_val_subset_yolo(
         n_images=2000, img_size=640,
-        channel_order="bgr", scale=1.0,
-        mean=(123.675, 116.28, 103.53),
-        std=(58.395, 57.12, 57.375),
+        channel_order="rgb", scale=1.0,
     )
     mAP = evaluate_map(model, ds, output_adapter=damo_yolo_adapter)
 
