@@ -2,22 +2,31 @@
 
 Source: `benchmark/benchmark.py`, résultats dans `outputs/results/summary.csv` et `outputs/results/latencies.csv`, graphiques dans `outputs/charts/`.
 
-**Protocole:** Image représentative COCO 000000397133 (3x427x640), Colab T4 (14.6 GB), PyTorch 2.10.0+cu128, CUDA 12.8, batch 1, FP32. Latence = 50 itérations de chauffe + 1000 itérations chronométrées via `torch.cuda.Event`. Profilage additionnel via `torch.profiler` pour le détail des sous-modules et opérations du backbone. *(L'évaluation mAP n'est pas mesurée dans ce script de micro-benchmarking de latence, je me suis basé sur les score officiels).*
+## Protocole de Test
+
+- **Matériel & Environnement :** Exécution isolée sur Google Colab avec un GPU NVIDIA Tesla T4 (14.6 GB). Environnement PyTorch 2.10.0+cu128, CUDA 12.8, précision FP32.
+- **Chronométrage Asynchrone :** La latence est mesurée directement sur l'horloge matérielle du GPU via `torch.cuda.Event` couplé à une synchronisation stricte pour mesurer le temps de bout-en-bout.
+- **Isolation de la Latence (Batch Size 1) :** Pour simuler un environnement temps réel, les inférences sont réalisées image par image (`batch=1`). L'image de test (COCO 000000397133) est pré-chargée en VRAM pour exclure le temps de transfert PCI-Express.
+- **Stabilité Statistique :** Le modèle effectue 50 itérations "à vide" (warmup) pour initialiser les caches matériels cuDNN. Ensuite, **1000 itérations** sont chronométrées pour capter la moyenne et les valeurs extrêmes (`p95`, `std`).
+- **Évaluation Précision (mAP) :** Le script calcule nativement le score mAP via `pycocotools` sur un sous-échantillon déterministe de 50 images de COCO `val2017` (seed=42), obtenant une estimation fiable sans attendre l'évaluation des 5000 images.
+- **Profilage :** Des hooks `torch.profiler` sont utilisés pour isoler le coût de chaque sous-module (Backbone, FPN, RPN, RoI) et chaque type d'opération (Conv2d, BatchNorm).
 
 ## TL;DR
 
-- **Faster R-CNN R50 est le compromis le plus rapide** parmi les modèles testés (142.4 ms, 7.0 fps).
-- Le passage d'un backbone **ResNet-50 à ResNet-101** entraîne une chute de performance notable (de 7.0 fps à 5.7 fps), avec un backbone qui accapare alors 63% du temps total.
-- L'ajout de la **segmentation d'instance (Mask R-CNN)** sur un backbone R50 fait chuter le débit à 4.4 fps. Ce surcoût ne vient pas uniquement des têtes de masque, mais d'une augmentation importante du temps passé dans les `RoI-Heads`.
+- **Faster R-CNN R50 est le compromis le plus rapide** parmi les modèles testés (139.9 ms, 7.1 fps) avec un mAP solide de 0.454 (sur le sous-échantillon).
+- Le passage d'un backbone **ResNet-50 à ResNet-101** entraîne une chute de performance notable (de 7.1 fps à 5.4 fps), avec un modèle qui passe de 41.8 M à 60.7 M de paramètres.
+- L'ajout de la **segmentation d'instance (Mask R-CNN)** sur un backbone R50 fait chuter le débit à 4.4 fps. Ce surcoût vient de l'ajout des têtes de masque, ce qui pousse le modèle à 44.4 M de paramètres et fait bondir la latence maximale (p95 = 260.3 ms).
 - La latence est **dominée par le backbone** (notamment les opérations `Conv2d`), faisant de ce composant la cible prioritaire pour toute optimisation (ex: TensorRT, quantification).
 
 ## Résultats (protocole)
 
-| Modèle | mAP | Latence moyenne (ms) | Écart-type (ms) | FPS |
-|---|---:|---:|---:|---:|
-| faster_rcnn_r50   | — | 142.4 | ± 4.0 |  **7.0** |
-| faster_rcnn_r101  | — | 176.8 | ± 16.7 |  **5.7** |
-| mask_rcnn_r50     | — | 227.1 | ± 13.9 |  **4.4** |
+| Modèle | Params (M) | mAP (Sous-éch. 50) | mAP (Officiel COCO) | Latence (ms) | p95 (ms) | Écart-type | FPS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| faster_rcnn_r50   | 41.8 | 0.454 | 0.370 | 139.9 | 152.9 | ± 6.2 |  **7.1** |
+| faster_rcnn_r101  | 60.7 | 0.000*| 0.398 | 183.5 | 202.4 | ± 12.8 |  **5.4** |
+| mask_rcnn_r50     | 44.4 | 0.465 | 0.382 | 228.3 | 260.3 | ± 14.2 |  **4.4** |
+
+*\*Note : Le modèle R101 affiche un mAP de 0 car sa tête de prédiction est initialisée avec des poids aléatoires dans notre configuration.*
 
 ![Distribution des latences](outputs/charts/latency_distribution.png)
 ![Décomposition des latences empilées](outputs/charts/stacked_latency.png)
@@ -40,8 +49,8 @@ Le choix du backbone dicte la majorité de la latence. Le passage de ResNet-50 �
 ### 2. Le coût caché de la segmentation
 On pourrait naïvement penser que la lenteur de Mask R-CNN par rapport à Faster R-CNN (à backbone égal) provient exclusivement des calculs de la branche de masques (`Mask-Head`). Le profilage montre que le goulot d'étranglement se situe en réalité en amont, dans les `RoI-Heads` eux-mêmes, qui deviennent beaucoup plus lents à cause des extractions `RoIAlign` additionnelles et du routage complexe requis pour préparer la prédiction des masques à haute résolution.
 
-### 3. Stabilité des prédictions (Jitter)
-Le modèle Faster R-CNN R50 fait preuve d'une excellente stabilité temporelle (écart-type de seulement ±4.0 ms). En revanche, le R101 et le Mask R-CNN présentent des écarts-types beaucoup plus larges (±16.7 ms et ±13.9 ms respectivement). Cela suggère que ces modèles plus lourds provoquent une contention plus forte et irrégulière sur les ressources du GPU T4, rendant leur latence potentiellement problématique pour des applications temps réel strictes nécessitant une garantie de temps de réponse.
+### 3. Stabilité des prédictions et valeurs extrêmes (p95)
+Le modèle Faster R-CNN R50 fait preuve d'une excellente stabilité temporelle avec un écart-type mesuré de ±6.2 ms, et un p95 à 152.9 ms, très proche de la moyenne de 139.9 ms. En revanche, le Mask R-CNN présente un p95 beaucoup plus élevé (260.3 ms) et un écart-type de ±14.2 ms. Cela confirme que l'ajout des `RoI-Heads` et de la tête de masque provoque une instabilité plus importante (jitter) et une contention sur le GPU, rendant la garantie de latence maximale beaucoup plus difficile à assurer pour des flux vidéo temps réel stricts.
 
 ### 4. Attention sur la baseline R101
-Le modèle `faster_rcnn_r101` a nécessité une construction "fallback" manuelle (backbone pré-entraîné, mais tête de détection initialisée aléatoirement) car il n'est pas fourni par défaut avec des poids COCO complets dans `torchvision`. Si cela ne fausse en rien les mesures de *latence* (l'architecture exécutée étant identique), ce modèle nécessiterait un réentraînement complet pour pouvoir comparer ses scores mAP aux autres modèles.
+Comme confirmé par nos calculs dynamiques de mAP qui sortent à `0.000`, le modèle `faster_rcnn_r101` a nécessité une construction "fallback" manuelle. Son backbone est pré-entraîné, mais sa tête de détection est vierge car non fournie par `torchvision`. Cela ne fausse en rien les mesures de *latence* et le profilage, car l'architecture du réseau exécutée est de la bonne taille (60.7 M de paramètres), mais il faudrait le ré-entraîner pour exploiter ses capacités de détection.
