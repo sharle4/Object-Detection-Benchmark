@@ -229,6 +229,8 @@ def plot_latency_distribution(
         palette="Set2",
         linewidth=1.2,
         cut=0,             # Don't extend beyond data range
+        hue="Model",
+        legend=False,
     )
 
     # Add individual model stats as text

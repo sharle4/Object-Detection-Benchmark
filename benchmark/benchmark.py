@@ -288,10 +288,16 @@ def _create_results_zip(output_dir: str) -> str:
     # Attempt Colab auto-download (silently skip if not in Colab)
     try:
         from google.colab import files  # type: ignore[import]
-        files.download(zip_path)
-        print("[benchmark] Download triggered in Colab.")
+        import IPython
+        if IPython.get_ipython() is not None:
+            files.download(zip_path)
+            print("[benchmark] Download triggered in Colab.")
+        else:
+            print("[benchmark] Running in Colab terminal — download the ZIP manually.")
     except ImportError:
         print("[benchmark] Not in Colab — download the ZIP manually.")
+    except Exception as e:
+        print(f"[benchmark] Auto-download failed: {e}. Please download the ZIP manually.")
 
     return zip_path
 
