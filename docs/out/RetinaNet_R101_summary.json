@@ -1,0 +1,19 @@
+{
+    "model": "RetinaNet_R101",
+    "date": "2026-05-15",
+    "device": "Tesla T4",
+    "batch_size": 1,
+    "n_warmup": 5,
+    "n_measure": 30,
+    "latency_mean_ms": 377.266,
+    "latency_std_ms": 39.527,
+    "throughput_img_s": 2.65,
+    "gpu_memory_peak_mb": 1071.7,
+    "submodules_ms": {
+        "head.classification_head": 148.884,
+        "backbone.body": 110.733,
+        "head.regression_head": 82.301,
+        "backbone.fpn": 22.378,
+        "postproc_nms_overhead": 12.969
+    }
+}
