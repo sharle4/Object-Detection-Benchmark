@@ -23,7 +23,6 @@ Source: `utils/notebooks/05_run_yolo_benches.ipynb`, `results/yolo/baseline_yolo
 | yolov7x       | 70.8 | **0.537** | **0.723** | 62.5 | — | — | 16.0 |
 | damo_yolo_m   | 29.2 |0.510001|0.679065 | ~25.5 | ~5.2 | ~37.5 | ~39 |
 
-> DAMO-YOLO row: latency figures carried over from earlier runs (preprocessing fix does not affect inference timing). Paste final mAP / mAP@.5 / n_predictions from `results/yolo/baseline_yolo_family.csv` once Option B finishes with the fixed preprocessing.
 
 ![yolox_m component latency](image-2.png)
 ![yolox_l component latency](image-1.png)
