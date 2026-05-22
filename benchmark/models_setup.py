@@ -48,6 +48,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Type
 import torch
 import torch.nn as nn
 from torch.utils.hooks import RemovableHandle
+from torchvision.ops import FrozenBatchNorm2d
 
 # We suppress FutureWarning from torchvision about deprecated weight enums.
 with warnings.catch_warnings():
@@ -275,6 +276,7 @@ def inject_backbone_op_hooks(
     type_to_label: Dict[Type[nn.Module], str] = {
         nn.Conv2d: "Backbone::Conv2d",
         nn.BatchNorm2d: "Backbone::BatchNorm2d",
+        FrozenBatchNorm2d: "Backbone::BatchNorm2d", # frozen batch norm
         nn.ReLU: "Backbone::ReLU",
     }
 
