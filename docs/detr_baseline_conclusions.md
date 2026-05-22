@@ -37,6 +37,32 @@ Submodules timed via forward hooks: `backbone` (ResNet-50), `input_proj`, `encod
 
 ![alt text](defo_detr_cuda_vs_nokernel.png)
 
+## Inside the backbone — op-type costs
+
+ResNet-50 only — no self-attention in the backbone (that lives in the transformer encoder/decoder). Below are **qualitative estimates** for batch 1, FP32, T4, ~800×1200 input; consistent with the literature on batch-1 CNN inference but not yet measured here. The companion notebook can produce measured numbers via a `torch.profiler` cell.
+
+| Op type | Share of backbone wall-clock | Bound by | Notes |
+|---|---:|---|---|
+| `Conv2d` (3×3 + 1×1) | ~78 % | FLOPs (cuDNN) | The two 3×3 conv in blocks 3–4 are the heaviest single ops; the many 1×1 are individually cheap but aggregate. |
+| `FrozenBatchNorm2d`  | ~8 %  | memory bandwidth | Affine fold `(x − μ)/σ · γ + β`; cheap math, lots of reads/writes. |
+| `ReLU`               | ~4 %  | memory bandwidth | Often fused with the preceding conv; standalone when not. |
+| Residual add         | ~3 %  | memory bandwidth | One per bottleneck block. |
+| `MaxPool2d` / misc   | ~1 %  | memory bandwidth | Single pool at the stem. |
+
+| Time category | Share | Why |
+|---|---:|---|
+| **GPU compute** (kernel execution) | **~94 %** | Conv-dominated; FP32 means no Tensor Cores → this is the price of the "no AMP/compile" protocol. |
+| **Kernel launch overhead** (CPU) | **~5 %**  | ResNet-50 emits ~200+ CUDA kernels per forward; ~5–10 µs/launch on T4 → ~1–2 ms cumulative at batch 1. |
+| **H2D / D2H transfers** | **~0 %** | Input tensor is already on the GPU and `inference_mode` returns CUDA tensors; nothing crosses PCIe per iter. |
+
+![backbone breakdown](backbone_breakdown.png)
+
+Implications:
+
+- At batch 1 / FP32, "lightweight" ops (BN, ReLU, add) take a **disproportionate** share vs batch ≥ 16 because they're bandwidth-bound and don't benefit from extra parallelism.
+- The ~5 % launch overhead is what makes batch 1 under-utilise a GPU. If measurement confirms launch >15 %, **CUDA Graphs** would be the natural next ablation (out of protocol for the CSV, but a clean diagnostic).
+- The H2D/D2H column is ~0 only because the harness keeps the fixed image resident. A naïve pipeline that calls `tensor.to("cuda")` inside the timed loop would shift several ms into the transfer column at batch 1.
+
 ## Findings
 
 ### 1. Adapter bias is the dominant accuracy gotcha
