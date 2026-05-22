@@ -102,7 +102,7 @@ def run_cuda_event_benchmark(
     model: nn.Module,
     image: List[torch.Tensor],
     n_iters: int = 1000,
-) -> Tuple[np.ndarray, float, float]:
+) -> Tuple[np.ndarray, float, float, float]:
     """Run the closed-loop micro-benchmark using CUDA Events.
 
     This is the primary latency measurement method. For each of the
@@ -145,6 +145,8 @@ def run_cuda_event_benchmark(
         Mean latency across all iterations (ms).
     std_ms : float
         Standard deviation of latency (ms).
+    p95_ms : float
+        95th percentile of latency (ms).
 
     Raises
     ------
@@ -186,9 +188,10 @@ def run_cuda_event_benchmark(
 
     mean_ms = float(np.mean(latencies))
     std_ms = float(np.std(latencies))
+    p95_ms = float(np.percentile(latencies, 95))
 
-    print(f"[profiler] Benchmark complete: {mean_ms:.3f} ± {std_ms:.3f} ms")
-    return latencies, mean_ms, std_ms
+    print(f"[profiler] Benchmark complete: {mean_ms:.3f} ± {std_ms:.3f} ms (p95: {p95_ms:.3f} ms)")
+    return latencies, mean_ms, std_ms, p95_ms
 
 
 # ============================================================================
@@ -451,7 +454,9 @@ def print_benchmark_summary(
     model_name: str,
     mean_ms: float,
     std_ms: float,
+    p95_ms: float,
     n_iters: int,
+    params_m: float,
     submodule_times: Optional[Dict[str, float]] = None,
     top_kernels: Optional[pd.DataFrame] = None,
     backbone_op_times: Optional[Dict[str, float]] = None,
@@ -479,9 +484,11 @@ def print_benchmark_summary(
     print(f"\n{separator}")
     print(f"  BENCHMARK RESULTS: {model_name}")
     print(separator)
+    print(f"  Params (M):    {params_m:.1f} M")
     print(f"  Iterations:    {n_iters}")
     print(f"  Mean Latency:  {mean_ms:.3f} ms")
     print(f"  Std Deviation: {std_ms:.3f} ms")
+    print(f"  p95 Latency:   {p95_ms:.3f} ms")
     print(f"  Throughput:    {1000.0 / mean_ms:.1f} FPS")
     print(separator)
 

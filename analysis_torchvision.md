@@ -2,7 +2,7 @@
 
 Source: `benchmark/benchmark.py`, résultats dans `outputs/results/summary.csv` et `outputs/results/latencies.csv`, graphiques dans `outputs/charts/`.
 
-**Protocole:** Image représentative COCO 000000397133 (3x427x640), Colab T4 (14.6 GB), PyTorch 2.10.0+cu128, CUDA 12.8, batch 1, FP32. Latence = 50 itérations de chauffe + 1000 itérations chronométrées via `torch.cuda.Event`. Profilage additionnel via `torch.profiler` pour le détail des sous-modules et opérations du backbone. *(L'évaluation mAP n'est pas mesurée dans ce script de micro-benchmarking de latence).*
+**Protocole:** Image représentative COCO 000000397133 (3x427x640), Colab T4 (14.6 GB), PyTorch 2.10.0+cu128, CUDA 12.8, batch 1, FP32. Latence = 50 itérations de chauffe + 1000 itérations chronométrées via `torch.cuda.Event`. Profilage additionnel via `torch.profiler` pour le détail des sous-modules et opérations du backbone. *(L'évaluation mAP n'est pas mesurée dans ce script de micro-benchmarking de latence, je me suis basé sur les score officiels).*
 
 ## TL;DR
 

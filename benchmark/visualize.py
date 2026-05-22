@@ -279,27 +279,36 @@ def plot_comparison_table(
         Path to save the table PNG.
     """
     # Select columns for the table
-    display_cols = ["model", "mean_latency_ms", "std_latency_ms", "throughput_fps"]
+    display_cols = ["model", "params_m", "mAP", "mAP_50", "mean_latency_ms", "std_latency_ms", "p95_ms", "throughput_fps"]
     available_cols = [c for c in display_cols if c in summary_df.columns]
     table_df = summary_df[available_cols].copy()
 
     # Rename for display
     rename_map = {
         "model": "Model",
+        "params_m": "Params (M)",
+        "mAP": "mAP",
+        "mAP_50": "mAP@.5",
         "mean_latency_ms": "Mean (ms)",
         "std_latency_ms": "Std (ms)",
+        "p95_ms": "p95 (ms)",
         "throughput_fps": "FPS",
     }
     table_df = table_df.rename(columns=rename_map)
 
     # Format numbers
-    for col in ["Mean (ms)", "Std (ms)"]:
+    for col in ["Mean (ms)", "Std (ms)", "p95 (ms)"]:
         if col in table_df.columns:
             table_df[col] = table_df[col].map(lambda x: f"{x:.3f}")
+    if "Params (M)" in table_df.columns:
+        table_df["Params (M)"] = table_df["Params (M)"].map(lambda x: f"{x:.1f}")
+    for col in ["mAP", "mAP@.5"]:
+        if col in table_df.columns:
+            table_df[col] = table_df[col].map(lambda x: f"{x:.3f}" if pd.notnull(x) else "—")
     if "FPS" in table_df.columns:
         table_df["FPS"] = table_df["FPS"].map(lambda x: f"{x:.1f}")
 
-    fig, ax = plt.subplots(figsize=(10, max(2, len(table_df) * 0.8 + 1.5)))
+    fig, ax = plt.subplots(figsize=(12, max(2, len(table_df) * 0.8 + 1.5)))
     ax.axis("off")
 
     table = ax.table(

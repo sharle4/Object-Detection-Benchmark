@@ -62,6 +62,18 @@ from benchmark.profiler_utils import (
     run_cuda_event_benchmark,
     warmup,
 )
+from benchmark.coco_eval import evaluate_map_torchvision
+
+
+# ============================================================================
+# Official mAP Scores (Hardcoded)
+# ============================================================================
+
+OFFICIAL_SCORES = {
+    "faster_rcnn_r50": {"mAP": 0.370, "mAP_50": 0.584},
+    "faster_rcnn_r101": {"mAP": 0.398, "mAP_50": 0.616},
+    "mask_rcnn_r50": {"mAP": 0.382, "mAP_50": 0.588},
+}
 
 
 # ============================================================================
@@ -144,6 +156,17 @@ def parse_args() -> argparse.Namespace:
         "--no-zip",
         action="store_true",
         help="Do not create results.zip at the end.",
+    )
+    parser.add_argument(
+        "--eval-map",
+        action="store_true",
+        help="Run real COCO evaluation to calculate mAP and mAP@.5.",
+    )
+    parser.add_argument(
+        "--coco-subset",
+        type=int,
+        default=500,
+        help="Number of COCO validation images to evaluate on (default: 500).",
     )
 
     return parser.parse_args()
@@ -446,14 +469,15 @@ def main() -> None:
 
         # --- Build model ---
         wrapper = build_model(model_name, device)
-        print(f"  Model: {wrapper.name}")
+        params_m = sum(p.numel() for p in wrapper.model.parameters()) / 1e6
+        print(f"  Model: {wrapper.name} ({params_m:.1f} M params)")
         print(f"  Sub-module hooks: {wrapper.submodule_labels}")
 
         # --- Warmup ---
         warmup(wrapper.model, image, n_iters=args.warmup_iters)
 
         # --- CUDA Event Benchmark ---
-        latencies, mean_ms, std_ms = run_cuda_event_benchmark(
+        latencies, mean_ms, std_ms, p95_ms = run_cuda_event_benchmark(
             wrapper.model, image, n_iters=args.bench_iters
         )
         all_latencies[wrapper.name] = latencies
@@ -469,7 +493,9 @@ def main() -> None:
             model_name=wrapper.name,
             mean_ms=mean_ms,
             std_ms=std_ms,
+            p95_ms=p95_ms,
             n_iters=args.bench_iters,
+            params_m=params_m,
             submodule_times=(
                 prof_result["submodule_times"] if prof_result else None
             ),
@@ -481,14 +507,31 @@ def main() -> None:
             ),
         )
 
+        # --- Evaluation (mAP) ---
+        if args.eval_map:
+            print("\n" + "-" * 70)
+            print(f"  Evaluating mAP: {wrapper.name}")
+            print("-" * 70)
+            scores = evaluate_map_torchvision(
+                model=wrapper.model, 
+                n_images=args.coco_subset, 
+                device=device
+            )
+        else:
+            scores = OFFICIAL_SCORES.get(wrapper.short_name, {"mAP": None, "mAP_50": None})
+
         # --- Build summary row ---
         row: Dict[str, Any] = {
             "model": wrapper.name,
             "short_name": wrapper.short_name,
             "paradigm": wrapper.paradigm,
             "has_mask_head": wrapper.has_mask_head,
+            "params_m": params_m,
+            "mAP": scores["mAP"],
+            "mAP_50": scores["mAP_50"],
             "mean_latency_ms": mean_ms,
             "std_latency_ms": std_ms,
+            "p95_ms": p95_ms,
             "throughput_fps": 1000.0 / mean_ms,
             "bench_iters": args.bench_iters,
             "warmup_iters": args.warmup_iters,

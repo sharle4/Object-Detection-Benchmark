@@ -6,3 +6,5 @@ pandas>=2.0
 numpy>=1.24
 tqdm>=4.65
 Pillow>=9.0
+pycocotools>=2.0.0
+requests>=2.28
