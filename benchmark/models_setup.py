@@ -44,22 +44,52 @@ def map_label_to_coco_category(label: int) -> int:
 
 def _to_device_tree(obj: Any, device: torch.device) -> Any:
     if torch.is_tensor(obj):
-        return obj.to(device, non_blocking=True)
-    if hasattr(obj, "to") and callable(getattr(obj, "to")):
-        try:
-            return obj.to(device)
-        except Exception:
-            pass
+        return obj.to(device=device, non_blocking=True)
+
     if isinstance(obj, dict):
         return {k: _to_device_tree(v, device) for k, v in obj.items()}
+
     if hasattr(obj, "items") and callable(getattr(obj, "items")):
-        try:
-            return {k: _to_device_tree(v, device) for k, v in obj.items()}
-        except Exception:
-            pass
-    if isinstance(obj, (list, tuple)):
-        return type(obj)(_to_device_tree(v, device) for v in obj)
+        return {k: _to_device_tree(v, device) for k, v in obj.items()}
+
+    if isinstance(obj, tuple):
+        return tuple(_to_device_tree(v, device) for v in obj)
+
+    if isinstance(obj, list):
+        return [_to_device_tree(v, device) for v in obj]
+
     return obj
+
+def _canonical_device(device: torch.device) -> torch.device:
+    """Normalize cuda -> cuda:<current_device> so device comparisons are stable."""
+    device = torch.device(device)
+    if device.type == "cuda" and device.index is None and torch.cuda.is_available():
+        return torch.device("cuda", torch.cuda.current_device())
+    return device
+
+def _assert_payload_on_device(payload: Any, device: torch.device, prefix: str = "payload") -> None:
+    """Fail before forward if any tensor is on the wrong device.
+
+    torch.device("cuda") and torch.device("cuda:0") are not always equal in
+    direct comparisons. For Colab T4, normalize the expected device first so
+    tensors on cuda:0 correctly satisfy an expected cuda device.
+    """
+    expected = _canonical_device(device)
+
+    if torch.is_tensor(payload):
+        actual = _canonical_device(payload.device)
+        if actual != expected:
+            raise RuntimeError(f"{prefix} is on {payload.device}, expected {expected}")
+        return
+
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            _assert_payload_on_device(value, expected, f"{prefix}.{key}")
+        return
+
+    if isinstance(payload, (list, tuple)):
+        for idx, value in enumerate(payload):
+            _assert_payload_on_device(value, expected, f"{prefix}[{idx}]")
 
 @dataclass(frozen=True)
 class HookTarget:
@@ -284,15 +314,10 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
 
         def prepare(sample: ImageSample) -> PreparedInputs:
             with record_function("PreProcess"):
-                inputs = processor(images=sample.pil_image, return_tensors="pt")
-                inputs = _to_device_tree(inputs, device)
+                raw_inputs = processor(images=sample.pil_image, return_tensors="pt")
+                inputs = _to_device_tree(raw_inputs, device)
 
-            for key, value in (inputs.items() if hasattr(inputs, "items") else []):
-                if torch.is_tensor(value) and value.device != device:
-                    raise RuntimeError(
-                        f"Processor tensor {key} stayed on {value.device}, expected {device}."
-                    )
-
+            _assert_payload_on_device(inputs, device, "RTDETR processor output")
             return PreparedInputs(inputs, sample, sample.original_size_hw)
 
         def run(prepared: PreparedInputs) -> Any:
