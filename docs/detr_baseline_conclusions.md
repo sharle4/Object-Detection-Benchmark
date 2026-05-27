@@ -63,6 +63,27 @@ Implications:
 - The ~5 % launch overhead is what makes batch 1 under-utilise a GPU. If measurement confirms launch >15 %, **CUDA Graphs** would be the natural next ablation (out of protocol for the CSV, but a clean diagnostic).
 - The H2D/D2H column is ~0 only because the harness keeps the fixed image resident. A naïve pipeline that calls `tensor.to("cuda")` inside the timed loop would shift several ms into the transfer column at batch 1.
 
+### How to remove the most costly components
+
+Conv2d dominates, so any meaningful speed-up has to attack the convolutions. Ranked by expected impact × project relevance:
+
+| Path | Expected speed-up (backbone) | mAP cost | Effort | Notes for P5 |
+|---|---|---|---|---|
+| **Lighter backbone** (ResNet-50 → ResNet-18/-34 student) | **2–3 ×** | ~2–4 mAP raw, recovered by distillation | training (this is the project) | **The canonical distillation move.** Cuts conv FLOPs ~3× and shrinks every category proportionally. |
+| FP16 / AMP | 1.8–2.2 × | 0 (numerics) | trivial | Tensor Cores engage on T4 for conv; BN/ReLU/add ~2× via bandwidth. Out of current protocol but realistic deployment number. |
+| `torch.compile` (Inductor) | 1.1–1.3 × | 0 | trivial | Fuses BN-fold + ReLU + residual add into post-conv kernels → fewer launches, fewer memory passes. Disabled by protocol; cheap ablation. |
+| CUDA Graphs | 1.05–1.20 × at batch 1 | 0 | low | Captures the ~200-kernel sequence and replays as one launch. Most useful if measurement shows launch overhead > 10 %. Static shapes required. |
+| Drop stage-4 (use C4 features, not C5) | 1.3–1.5 × backbone | 1–2 mAP | medium | DETR papers ablate this; stage-4 is the heaviest single block. Changes feature-map resolution → some encoder re-tuning. |
+| Lower input resolution (800 → 640 / 480) | ~quadratic in `shortest_side` | non-trivial mAP loss | trivial | Standard knob. Worth a Pareto curve in the report rather than a single point. |
+| Depthwise-separable retrofit / pruning | 1.5–3 × | needs retraining | high | Out of scope for the timeline; mention for completeness. |
+
+**Recommended sequence for the report:**
+
+1. Confirm the measured op breakdown (run the new `torch.profiler` cell in the copy notebook).
+2. **DETR-R50 → R18/R34 student via distillation** — the project's headline experiment. Use DETR-R50 as teacher; expect ~⅓ backbone latency and ~½ to ⅔ of the raw mAP gap recovered by distillation.
+3. Add **FP16/AMP** and **`torch.compile`** as ablations *next to* the protocol numbers (same "report both" pattern as Deformable-DETR kernel).
+4. CUDA Graphs only if launch overhead in the measured chart turns out >10 %.
+
 ## Findings
 
 ### 1. Adapter bias is the dominant accuracy gotcha
