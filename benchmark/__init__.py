@@ -1,18 +1,9 @@
 """
-Object Detection Micro-Benchmarking Suite
-==========================================
+DSAI P6 Hugging Face-only object-detection benchmark/profiling package.
 
-A production-ready, academic-grade benchmarking and profiling toolkit for
-torchvision object detection models, targeting NVIDIA T4 GPUs on Google Colab.
-
-Modules
--------
-dataset : Single-image loading and preprocessing.
-models_setup : Model construction, wrapper classes, and hook injection.
-profiler_utils : torch.profiler configuration, CUDA Event timing, kernel analysis.
-benchmark : Main CLI entry point orchestrating the full pipeline.
-visualize : Publication-quality chart generation from profiling results.
+The public target set is RT-DETR R18/R50/R101 through Hugging Face
+`transformers`.  MMDetection/MMCV models and dependencies are intentionally
+excluded from this build.
 """
 
-__version__ = "1.0.0"
-__author__ = "Charles Kayssieh"
+__version__ = "2.1.0-hf-only"

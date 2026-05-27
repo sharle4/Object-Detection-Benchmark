@@ -1,0 +1,4 @@
+model,short_name,operation,cuda_time_ms,cpu_time_ms,calls,percent_of_backbone_ops_cuda
+Dummy Tiny Detector (dry-run only),dummy_tiny,Conv2d,0.0,13.876796,1,0.0
+Dummy Tiny Detector (dry-run only),dummy_tiny,BatchNorm2d,0.0,6.577714999999999,1,0.0
+Dummy Tiny Detector (dry-run only),dummy_tiny,ReLU,0.0,0.2836820000000007,1,0.0

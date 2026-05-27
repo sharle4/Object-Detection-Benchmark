@@ -1,0 +1,40 @@
+protocol:
+  dataset: COCO val2017
+  subset_size: 4
+  subset_seed: 42
+  batch_size: 1
+  warmup_iters: 1
+  timed_iters: 2
+  latency_timer: CPU wall timer (dry-run only)
+  gpu_required: NVIDIA Tesla T4
+  postprocessing_included: true
+  nms_included_or_marked: true
+  precision: fp32
+  dry_run: true
+model:
+  name: Dummy Tiny Detector (dry-run only)
+  short_name: dummy_tiny
+  family: dry-run
+  paradigm: cnn
+  checkpoint: none-dry-run
+  has_nms: false
+  postprocess_included: true
+  submodule_labels:
+  - Backbone
+  - Encoder
+  - Decoder
+  - Head
+  - PostProcess
+  missing_optional_hook_labels: []
+environment:
+  python: 3.13.5
+  platform: Linux-4.4.0-x86_64-with-glibc2.41
+  torch: 2.10.0+cpu
+  cuda_runtime: None
+  gpu: CPU
+  gpu_mem_gb: 0.0
+paths:
+  coco_images_dir: null
+  coco_root: null
+  ann_file: null
+  subset_ids_file: null

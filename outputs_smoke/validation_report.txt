@@ -1,0 +1,4 @@
+DSAI protocol validation report
+owner_dir=outputs_smoke/P6
+models=['dummy_tiny']
+STATUS=PASS

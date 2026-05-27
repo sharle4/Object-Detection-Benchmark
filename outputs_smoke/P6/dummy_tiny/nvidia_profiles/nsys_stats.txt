@@ -1,0 +1,1 @@
+Run benchmark/run_nvidia_profilers.sh on the T4 machine to generate nsys_benchmark.nsys-rep, nsys_stats.txt, ncu_benchmark.ncu-rep and ncu_summary.txt. If those files are absent, system_breakdown.csv uses torch.profiler estimates only.

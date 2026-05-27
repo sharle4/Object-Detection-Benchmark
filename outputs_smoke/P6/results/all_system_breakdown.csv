@@ -1,0 +1,5 @@
+model,short_name,component,time_ms,percent_of_estimated_total,source
+Dummy Tiny Detector (dry-run only),dummy_tiny,gpu_compute,0.0,0.0,torch.profiler kernels.csv; improve with Nsight Compute ncu_summary.txt
+Dummy Tiny Detector (dry-run only),dummy_tiny,memory_transfer,0.0,0.0,torch.profiler copy/memcpy events; improve with Nsight Systems nsys_stats.txt
+Dummy Tiny Detector (dry-run only),dummy_tiny,kernel_launch_overhead,0.0,0.0,requires Nsight Systems for precise value
+Dummy Tiny Detector (dry-run only),dummy_tiny,cpu_python,477.72217,100.0,torch.profiler CPU total minus labeled CUDA approximation; improve with py-spy

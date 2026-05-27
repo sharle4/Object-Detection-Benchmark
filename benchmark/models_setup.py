@@ -1,91 +1,56 @@
-"""
-models_setup.py - Model construction, wrappers, and hook injection.
+"""Hugging Face-only model registry and profiling hook injection.
 
-This version contains the P6 detector set:
-- RT-DETR R18/R50/R101 from Hugging Face
-- Grounding DINO tiny from Hugging Face
-
-The older Faster R-CNN builder is kept as a compatibility/sanity baseline.
+This build intentionally removes all MMDetection/MMCV/OpenMMLab models so it
+can run cleanly on Google Colab T4 without compiling mmcv.  The public model
+set is the Hugging Face RT-DETR family used for the P6 HF-only run:
+RT-DETR R18, R50 and R101.
 """
 
 from __future__ import annotations
 
-import os
-import warnings
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type
 
-import numpy as np
 import torch
 import torch.nn as nn
-from PIL import Image
+from torch.profiler import record_function
 from torch.utils.hooks import RemovableHandle
-from torchvision import transforms as T
 
-# Hugging Face
-from transformers import (
-    AutoModelForZeroShotObjectDetection,
-    AutoProcessor,
-    RTDetrForObjectDetection,
-    RTDetrImageProcessor,
-)
+from benchmark.dataset import ImageSample
+
+# COCO 80-class contiguous ids -> official COCO category ids.
+COCO_CONTIGUOUS_TO_CATEGORY_ID: List[int] = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    11, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+    22, 23, 24, 25, 27, 28, 31, 32, 33, 34,
+    35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
+    46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
+    56, 57, 58, 59, 60, 61, 62, 63, 64, 65,
+    67, 70, 72, 73, 74, 75, 76, 77, 78, 79,
+    80, 81, 82, 84, 85, 86, 87, 88, 89, 90,
+]
+COCO_CATEGORY_ID_SET = set(COCO_CONTIGUOUS_TO_CATEGORY_ID)
 
 
-with warnings.catch_warnings():
-    warnings.filterwarnings("ignore", category=FutureWarning)
-    import torchvision.models.detection as det_models
-
-
-COCO_GROUNDING_PROMPT = (
-    "person. bicycle. car. motorcycle. airplane. bus. train. truck. boat. "
-    "traffic light. fire hydrant. stop sign. parking meter. bench. bird. cat. "
-    "dog. horse. sheep. cow. elephant. bear. zebra. giraffe. backpack. "
-    "umbrella. handbag. tie. suitcase. frisbee. skis. snowboard. sports ball. "
-    "kite. baseball bat. baseball glove. skateboard. surfboard. tennis racket. "
-    "bottle. wine glass. cup. fork. knife. spoon. bowl. banana. apple. "
-    "sandwich. orange. broccoli. carrot. hot dog. pizza. donut. cake. chair. "
-    "couch. potted plant. bed. dining table. toilet. tv. laptop. mouse. remote. "
-    "keyboard. cell phone. microwave. oven. toaster. sink. refrigerator. book. "
-    "clock. vase. scissors. teddy bear. hair drier. toothbrush."
-)
-
+def map_label_to_coco_category(label: int) -> int:
+    """Map common HF detection labels to official COCO category ids."""
+    label_int = int(label)
+    if 0 <= label_int < len(COCO_CONTIGUOUS_TO_CATEGORY_ID):
+        return COCO_CONTIGUOUS_TO_CATEGORY_ID[label_int]
+    if label_int in COCO_CATEGORY_ID_SET:
+        return label_int
+    return label_int
 
 
 def _to_device_tree(obj: Any, device: torch.device) -> Any:
-    """Move tensors / Hugging Face BatchFeature objects to the target device."""
     if torch.is_tensor(obj):
-        return obj.to(device)
-
-    # Handles transformers.BatchFeature / BatchEncoding returned by processors.
-    to_method = getattr(obj, "to", None)
-    if callable(to_method):
-        try:
-            return to_method(device)
-        except Exception:
-            pass
-
-    if hasattr(obj, "items"):
+        return obj.to(device, non_blocking=True)
+    if isinstance(obj, dict):
         return {k: _to_device_tree(v, device) for k, v in obj.items()}
-
     if isinstance(obj, (list, tuple)):
         return type(obj)(_to_device_tree(v, device) for v in obj)
-
     return obj
 
-
-def _tensor_to_pil(image_tensor: torch.Tensor) -> Image.Image:
-    return T.ToPILImage()(image_tensor.detach().cpu())
-
-
-def _tensor_to_numpy_hwc(image_tensor: torch.Tensor) -> np.ndarray:
-    arr = image_tensor.detach().cpu().permute(1, 2, 0).numpy()
-    arr = np.clip(arr * 255.0, 0, 255).astype(np.uint8)
-    return arr
-
-
-# =============================================================================
-# Data structures
-# =============================================================================
 
 @dataclass(frozen=True)
 class HookTarget:
@@ -98,381 +63,370 @@ class HookTarget:
 class ModelSpec:
     name: str
     short_name: str
+    family: str
     paradigm: str
-    has_mask_head: bool
+    checkpoint: str
+    has_nms: bool
+    postprocess_included: bool
     hook_targets: Tuple[HookTarget, ...]
+    op_roots: Tuple[str, ...] = ("model.backbone", "model.encoder", "model.decoder")
+
+
+@dataclass
+class PreparedInputs:
+    payload: Any
+    sample: ImageSample
+    target_size_hw: Tuple[int, int]
 
 
 @dataclass
 class DetectionModelWrapper:
-    name: str
-    short_name: str
+    spec: ModelSpec
     model: nn.Module
-    paradigm: str
-    has_mask_head: bool = False
+    device: torch.device
+    processor: Any = None
+    prepare_inputs_fn: Optional[Callable[[ImageSample], PreparedInputs]] = None
+    run_fn: Optional[Callable[[PreparedInputs], Any]] = None
+    output_to_coco_fn: Optional[Callable[[Any, ImageSample], List[Dict[str, Any]]]] = None
     submodule_labels: List[str] = field(default_factory=list)
     hook_handles: List[RemovableHandle] = field(default_factory=list)
-    prepare_inputs_fn: Optional[Callable[[List[torch.Tensor]], Any]] = None
-    run_fn: Optional[Callable[[Any], Any]] = None
+    missing_hook_labels: List[str] = field(default_factory=list)
 
-    def prepare_inputs(self, image: List[torch.Tensor]) -> Any:
+    @property
+    def name(self) -> str:
+        return self.spec.name
+
+    @property
+    def short_name(self) -> str:
+        return self.spec.short_name
+
+    @property
+    def checkpoint(self) -> str:
+        return self.spec.checkpoint
+
+    def prepare_inputs(self, sample: ImageSample) -> PreparedInputs:
         if self.prepare_inputs_fn is None:
-            return image
-        return self.prepare_inputs_fn(image)
+            return PreparedInputs(sample.images_list, sample, sample.original_size_hw)
+        return self.prepare_inputs_fn(sample)
 
-    def run(self, prepared_inputs: Any) -> Any:
+    def run(self, prepared_inputs: PreparedInputs) -> Any:
         if self.run_fn is None:
-            return self.model(prepared_inputs)
+            return self.model(prepared_inputs.payload)
         return self.run_fn(prepared_inputs)
+
+    def output_to_coco(self, output: Any, sample: ImageSample) -> List[Dict[str, Any]]:
+        if self.output_to_coco_fn is None:
+            return []
+        return self.output_to_coco_fn(output, sample)
 
     def cleanup(self) -> None:
         for handle in self.hook_handles:
             handle.remove()
         self.hook_handles.clear()
-        del self.model
+        try:
+            del self.model
+        except Exception:
+            pass
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
 
-# =============================================================================
-# Generic hook injection
-# =============================================================================
-
-def _make_pre_hook(label: str) -> Callable:
-    def hook(module: nn.Module, input: Any) -> None:
-        module._profiler_ctx = torch.profiler.record_function(label)
-        module._profiler_ctx.__enter__()
+def _make_pre_hook(label: str) -> Callable[[nn.Module, Any], None]:
+    def hook(module: nn.Module, inputs: Any) -> None:
+        module._dsai_profiler_ctx = record_function(label)
+        module._dsai_profiler_ctx.__enter__()
     return hook
 
 
-def _post_hook(module: nn.Module, input: Any, output: Any) -> None:
-    if hasattr(module, "_profiler_ctx"):
-        module._profiler_ctx.__exit__(None, None, None)
-        del module._profiler_ctx
+def _post_hook(module: nn.Module, inputs: Any, output: Any) -> None:
+    ctx = getattr(module, "_dsai_profiler_ctx", None)
+    if ctx is not None:
+        ctx.__exit__(None, None, None)
+        delattr(module, "_dsai_profiler_ctx")
 
 
-def _resolve_target_module(model: nn.Module, candidates: Sequence[str]) -> nn.Module:
+def _walk_getattr(obj: Any, dotted: str) -> Optional[nn.Module]:
+    node = obj
+    try:
+        for part in dotted.split("."):
+            node = getattr(node, part)
+        return node if isinstance(node, nn.Module) else None
+    except Exception:
+        return None
+
+
+def _resolve_target_module(model: nn.Module, candidates: Sequence[str]) -> Optional[nn.Module]:
     for cand in candidates:
-        if "." in cand:
-            try:
-                node: nn.Module = model
-                for part in cand.split("."):
-                    node = getattr(node, part)
-                if isinstance(node, nn.Module):
-                    return node
-            except Exception:
-                pass
-        else:
-            if hasattr(model, cand):
-                node = getattr(model, cand)
-                if isinstance(node, nn.Module):
-                    return node
-
+        direct = _walk_getattr(model, cand)
+        if direct is not None:
+            return direct
     lowered = [c.lower() for c in candidates]
     for name, module in model.named_modules():
         lname = name.lower()
         if any(c in lname for c in lowered):
             return module
-
-    raise AttributeError(f"Could not resolve any target among: {candidates}")
+    return None
 
 
 def inject_hooks_from_spec(
     model: nn.Module,
     hook_targets: Sequence[HookTarget],
-) -> Tuple[List[RemovableHandle], List[str]]:
+) -> Tuple[List[RemovableHandle], List[str], List[str]]:
     handles: List[RemovableHandle] = []
     labels: List[str] = []
-
+    missing: List[str] = []
     for target in hook_targets:
-        try:
-            submodule = _resolve_target_module(model, target.candidates)
-        except AttributeError:
+        submodule = _resolve_target_module(model, target.candidates)
+        if submodule is None:
             if target.optional:
-                print(f"[hooks] Optional target not found, skipping: {target.label}")
+                missing.append(target.label)
                 continue
-            raise
-
-        h_pre = submodule.register_forward_pre_hook(_make_pre_hook(target.label))
-        h_post = submodule.register_forward_hook(_post_hook)
-        handles.extend([h_pre, h_post])
+            raise AttributeError(
+                f"Could not resolve profiling target {target.label}: {target.candidates}"
+            )
+        handles.append(submodule.register_forward_pre_hook(_make_pre_hook(target.label)))
+        handles.append(submodule.register_forward_hook(_post_hook))
         labels.append(target.label)
+    return handles, labels, missing
 
-    return handles, labels
+
+def attach_submodule_hooks(wrapper: DetectionModelWrapper) -> DetectionModelWrapper:
+    handles, labels, missing = inject_hooks_from_spec(wrapper.model, wrapper.spec.hook_targets)
+    if wrapper.spec.postprocess_included and "PostProcess" not in labels:
+        labels.append("PostProcess")
+    wrapper.hook_handles.extend(handles)
+    wrapper.submodule_labels = labels
+    wrapper.missing_hook_labels = missing
+    return wrapper
 
 
-def inject_submodule_hooks(
+def _resolve_first_root(model: nn.Module, candidates: Sequence[str]) -> nn.Module:
+    for cand in candidates:
+        root = _resolve_target_module(model, (cand,))
+        if root is not None:
+            return root
+    return model
+
+
+def inject_backbone_op_hooks(
     model: nn.Module,
-    has_mask_head: bool = False,
+    root_candidates: Sequence[str] = ("model.backbone", "backbone", "model.encoder", "model.decoder"),
 ) -> Tuple[List[RemovableHandle], List[str]]:
-    if hasattr(model, "_benchmark_spec"):
-        spec: ModelSpec = model._benchmark_spec
-        return inject_hooks_from_spec(model, spec.hook_targets)
-
-    hook_targets = [
-        HookTarget("Backbone", ("backbone.body",)),
-        HookTarget("FPN", ("backbone.fpn",)),
-        HookTarget("RPN", ("rpn",)),
-        HookTarget("RoI-Heads", ("roi_heads",)),
-    ]
-    if has_mask_head:
-        hook_targets += [
-            HookTarget("Mask-Head", ("roi_heads.mask_head",)),
-            HookTarget("Mask-Predictor", ("roi_heads.mask_predictor",)),
-        ]
-    return inject_hooks_from_spec(model, hook_targets)
-
-
-def inject_backbone_op_hooks(model: nn.Module) -> Tuple[List[RemovableHandle], List[str]]:
-    root_candidates = getattr(
-        model,
-        "_benchmark_op_root",
-        ("backbone", "backbone.body", "model.backbone", "encoder", "decoder"),
-    )
-    root = _resolve_target_module(model, root_candidates)
-
+    """Attach operation-level hooks and return handles plus labels."""
+    root = _resolve_first_root(model, root_candidates)
     handles: List[RemovableHandle] = []
     labels_seen: Dict[str, None] = {}
-
-    type_to_label: Dict[Type[nn.Module], str] = {
-        nn.Conv2d: "Conv2d",
-        nn.BatchNorm2d: "BatchNorm2d",
-        nn.ReLU: "ReLU",
-        nn.SiLU: "SiLU",
-        nn.GELU: "GELU",
-        nn.LayerNorm: "LayerNorm",
-        nn.Linear: "Linear",
-        nn.MultiheadAttention: "MultiheadAttention",
-    }
-
+    type_to_label: Tuple[Tuple[Type[nn.Module], str], ...] = (
+        (nn.Conv2d, "Backbone::Conv2d"),
+        (nn.BatchNorm2d, "Backbone::BatchNorm2d"),
+        (nn.GroupNorm, "Backbone::GroupNorm"),
+        (nn.LayerNorm, "Backbone::LayerNorm"),
+        (nn.ReLU, "Backbone::ReLU"),
+        (nn.SiLU, "Backbone::SiLU"),
+        (nn.GELU, "Backbone::GELU"),
+        (nn.Linear, "Backbone::Linear"),
+        (nn.MultiheadAttention, "Backbone::MultiheadAttention"),
+    )
     for _, submodule in root.named_modules():
-        for module_type, op_name in type_to_label.items():
+        for module_type, label in type_to_label:
             if isinstance(submodule, module_type):
-                label = f"Backbone::{op_name}"
-                h_pre = submodule.register_forward_pre_hook(_make_pre_hook(label))
-                h_post = submodule.register_forward_hook(_post_hook)
-                handles.extend([h_pre, h_post])
+                handles.append(submodule.register_forward_pre_hook(_make_pre_hook(label)))
+                handles.append(submodule.register_forward_hook(_post_hook))
                 labels_seen[label] = None
                 break
+    return handles, list(labels_seen.keys())
 
-    return handles, sorted(labels_seen.keys())
 
-
-# =============================================================================
-# Common builders
-# =============================================================================
-
-def _build_model_on_device(model: nn.Module, device: torch.device) -> nn.Module:
-    model = model.to(device)
+def _build_model_on_device(model: nn.Module, device: torch.device, precision: str = "fp32") -> nn.Module:
     model.eval()
-    return model
+    if precision == "fp16":
+        model = model.half()
+    return model.to(device)
 
 
-def _attach_spec(model: nn.Module, spec: ModelSpec, op_root: Tuple[str, ...]) -> nn.Module:
-    model._benchmark_spec = spec
-    model._benchmark_op_root = op_root
-    return model
+def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> Callable[[torch.device, str], DetectionModelWrapper]:
+    def builder(device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+        try:
+            from transformers import RTDetrForObjectDetection, RTDetrImageProcessor
+        except Exception as exc:
+            raise ImportError(
+                "RT-DETR requires transformers. Install with `pip install transformers accelerate`."
+            ) from exc
+
+        processor = RTDetrImageProcessor.from_pretrained(model_id)
+        model = RTDetrForObjectDetection.from_pretrained(model_id)
+        model = _build_model_on_device(model, device, precision=precision)
+        spec = ModelSpec(
+            name=display_name,
+            short_name=short_name,
+            family="RT-DETR-HF",
+            paradigm="transformer",
+            checkpoint=model_id,
+            has_nms=False,
+            postprocess_included=True,
+            hook_targets=(
+                HookTarget("Backbone", ("model.backbone", "backbone"), optional=True),
+                HookTarget("Encoder", ("model.encoder", "encoder", "transformer.encoder"), optional=True),
+                HookTarget("Decoder", ("model.decoder", "decoder", "transformer.decoder"), optional=True),
+                HookTarget("Head", ("class_embed", "bbox_embed", "model.class_embed", "model.bbox_embed"), optional=True),
+            ),
+            op_roots=("model.backbone", "backbone", "model.encoder", "model.decoder"),
+        )
+
+        def prepare(sample: ImageSample) -> PreparedInputs:
+            with record_function("PreProcess"):
+                inputs = processor(images=sample.pil_image, return_tensors="pt")
+            return PreparedInputs(_to_device_tree(inputs, device), sample, sample.original_size_hw)
+
+        def run(prepared: PreparedInputs) -> Any:
+            with record_function("Forward"):
+                outputs = model(**prepared.payload)
+            with record_function("PostProcess"):
+                target_sizes = torch.tensor([prepared.target_size_hw], device=device)
+                return processor.post_process_object_detection(
+                    outputs,
+                    target_sizes=target_sizes,
+                    threshold=0.001,
+                )
+
+        def to_coco(output: Any, sample: ImageSample) -> List[Dict[str, Any]]:
+            if not output:
+                return []
+            pred = output[0]
+            rows: List[Dict[str, Any]] = []
+            boxes = pred.get("boxes", [])
+            scores = pred.get("scores", [])
+            labels = pred.get("labels", [])
+            for box, score, label in zip(boxes, scores, labels):
+                x1, y1, x2, y2 = [float(v) for v in box.detach().cpu().tolist()]
+                rows.append(
+                    {
+                        "image_id": int(sample.image_id),
+                        "category_id": map_label_to_coco_category(int(label.detach().cpu().item())),
+                        "bbox": [x1, y1, max(0.0, x2 - x1), max(0.0, y2 - y1)],
+                        "score": float(score.detach().cpu().item()),
+                    }
+                )
+            return rows
+
+        wrapper = DetectionModelWrapper(
+            spec=spec,
+            model=model,
+            device=device,
+            processor=processor,
+            prepare_inputs_fn=prepare,
+            run_fn=run,
+            output_to_coco_fn=to_coco,
+        )
+        return attach_submodule_hooks(wrapper)
+
+    return builder
 
 
-def _hf_rtdetr_spec(short_name: str, display_name: str) -> ModelSpec:
-    return ModelSpec(
-        name=display_name,
-        short_name=short_name,
-        paradigm="transformer",
-        has_mask_head=False,
-        hook_targets=(
-            HookTarget("Backbone", ("backbone", "model.backbone")),
-            HookTarget("Encoder", ("encoder", "model.encoder", "transformer.encoder"), optional=True),
-            HookTarget("Decoder", ("decoder", "model.decoder", "transformer.decoder"), optional=True),
-            HookTarget("Head", ("class_embed", "bbox_embed", "bbox_head", "head", "query_head"), optional=True),
-            HookTarget("PostProcess", ("post_process", "postprocess", "nms"), optional=True),
-        ),
-    )
+class _DummyTinyDetector(nn.Module):
+    """Internal smoke-test model; never part of public HF results."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.backbone = nn.Sequential(
+            nn.Conv2d(3, 4, kernel_size=3, padding=1),
+            nn.BatchNorm2d(4),
+            nn.ReLU(),
+        )
+        self.encoder = nn.Sequential(nn.Conv2d(4, 4, kernel_size=1), nn.ReLU())
+        self.decoder = nn.Sequential(nn.AdaptiveAvgPool2d((1, 1)), nn.Flatten())
+        self.head = nn.Linear(4, 4)
+
+    def forward(self, images: List[torch.Tensor]) -> Dict[str, torch.Tensor]:
+        x = images[0].unsqueeze(0)
+        x = self.backbone(x)
+        x = self.encoder(x)
+        x = self.decoder(x)
+        logits = self.head(x)
+        return {"logits": logits}
 
 
-def _build_rtdetr_hf_variant(
-    device: torch.device,
-    model_id: str,
-    short_name: str,
-    display_name: str,
-) -> DetectionModelWrapper:
-    processor = RTDetrImageProcessor.from_pretrained(model_id)
-    model = RTDetrForObjectDetection.from_pretrained(model_id)
-    model = _build_model_on_device(model, device)
-
-    def prepare_inputs(image: List[torch.Tensor]) -> Dict[str, torch.Tensor]:
-        pil = _tensor_to_pil(image[0])
-        inputs = processor(images=pil, return_tensors="pt")
-        return _to_device_tree(inputs, device)
-
-    def run_fn(inputs: Dict[str, torch.Tensor]) -> Any:
-        return model(**inputs)
-
-    spec = _hf_rtdetr_spec(short_name=short_name, display_name=display_name)
-    model = _attach_spec(model, spec, ("backbone", "model.backbone"))
-    handles, labels = inject_submodule_hooks(model, has_mask_head=False)
-
-    return DetectionModelWrapper(
-        name=spec.name,
-        short_name=spec.short_name,
-        model=model,
-        paradigm=spec.paradigm,
-        has_mask_head=False,
-        submodule_labels=labels,
-        hook_handles=handles,
-        prepare_inputs_fn=prepare_inputs,
-        run_fn=run_fn,
-    )
-
-
-# =============================================================================
-# Torchvision baseline
-# =============================================================================
-
-def build_faster_rcnn_r50(device: torch.device) -> DetectionModelWrapper:
-    model = det_models.fasterrcnn_resnet50_fpn(weights="DEFAULT")
-    model = _build_model_on_device(model, device)
+def build_dummy_tiny(device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+    model = _build_model_on_device(_DummyTinyDetector(), device, precision=precision)
     spec = ModelSpec(
-        name="Faster R-CNN (R50-FPN)",
-        short_name="faster_rcnn_r50",
-        paradigm="two-stage",
-        has_mask_head=False,
+        name="Dummy Tiny Detector (dry-run only)",
+        short_name="dummy_tiny",
+        family="dry-run",
+        paradigm="cnn",
+        checkpoint="none-dry-run",
+        has_nms=False,
+        postprocess_included=True,
         hook_targets=(
-            HookTarget("Backbone", ("backbone.body",)),
-            HookTarget("FPN", ("backbone.fpn",)),
-            HookTarget("RPN", ("rpn",)),
-            HookTarget("RoI-Heads", ("roi_heads",)),
+            HookTarget("Backbone", ("backbone",), optional=False),
+            HookTarget("Encoder", ("encoder",), optional=False),
+            HookTarget("Decoder", ("decoder",), optional=False),
+            HookTarget("Head", ("head",), optional=False),
         ),
+        op_roots=("backbone", "encoder", "decoder"),
     )
-    model = _attach_spec(model, spec, ("backbone.body",))
-    handles, labels = inject_submodule_hooks(model, has_mask_head=False)
-    return DetectionModelWrapper(
-        name=spec.name,
-        short_name=spec.short_name,
+
+    def prepare(sample: ImageSample) -> PreparedInputs:
+        return PreparedInputs(sample.images_list, sample, sample.original_size_hw)
+
+    def run(prepared: PreparedInputs) -> Any:
+        out = model(prepared.payload)
+        with record_function("PostProcess"):
+            return out
+
+    def to_coco(output: Any, sample: ImageSample) -> List[Dict[str, Any]]:
+        return [{"image_id": int(sample.image_id), "category_id": 1, "bbox": [1.0, 1.0, 10.0, 10.0], "score": 0.01}]
+
+    wrapper = DetectionModelWrapper(
+        spec=spec,
         model=model,
-        paradigm=spec.paradigm,
-        has_mask_head=False,
-        submodule_labels=labels,
-        hook_handles=handles,
-    )
-
-
-# =============================================================================
-# P6: RT-DETR variants from Hugging Face
-# =============================================================================
-
-def build_rtdetr_hf_r18(device: torch.device) -> DetectionModelWrapper:
-    return _build_rtdetr_hf_variant(
         device=device,
-        model_id="PekingU/rtdetr_r18vd",
-        short_name="rtdetr_hf_r18",
-        display_name="RT-DETR (HF, R18)",
+        prepare_inputs_fn=prepare,
+        run_fn=run,
+        output_to_coco_fn=to_coco,
     )
+    return attach_submodule_hooks(wrapper)
 
 
-def build_rtdetr_hf_r50(device: torch.device) -> DetectionModelWrapper:
-    return _build_rtdetr_hf_variant(
-        device=device,
-        model_id="PekingU/rtdetr_r50vd",
-        short_name="rtdetr_hf_r50",
-        display_name="RT-DETR (HF, R50)",
-    )
+HF_RTDETR_MODELS: List[str] = ["rtdetr_hf_r18", "rtdetr_hf_r50", "rtdetr_hf_r101"]
 
+MODEL_REGISTRY: Dict[str, Callable[[torch.device, str], DetectionModelWrapper]] = {
+    "rtdetr_hf_r18": _make_rtdetr_builder("PekingU/rtdetr_r18vd", "rtdetr_hf_r18", "RT-DETR (HF, R18)"),
+    "rtdetr_hf_r50": _make_rtdetr_builder("PekingU/rtdetr_r50vd", "rtdetr_hf_r50", "RT-DETR (HF, R50)"),
+    "rtdetr_hf_r101": _make_rtdetr_builder("PekingU/rtdetr_r101vd", "rtdetr_hf_r101", "RT-DETR (HF, R101)"),
+    "dummy_tiny": build_dummy_tiny,
+}
 
-def build_rtdetr_hf_r101(device: torch.device) -> DetectionModelWrapper:
-    return _build_rtdetr_hf_variant(
-        device=device,
-        model_id="PekingU/rtdetr_r101vd",
-        short_name="rtdetr_hf_r101",
-        display_name="RT-DETR (HF, R101)",
-    )
-
-
-# Backward-compatible name used by the previous code.
-def build_rtdetr_hf(device: torch.device) -> DetectionModelWrapper:
-    return build_rtdetr_hf_r50(device)
-
-
-# =============================================================================
-# Optional: Grounding DINO from Hugging Face
-# =============================================================================
-
-def build_grounding_dino_hf(device: torch.device) -> DetectionModelWrapper:
-    model_id = "IDEA-Research/grounding-dino-tiny"
-    processor = AutoProcessor.from_pretrained(model_id)
-    model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id)
-    model = _build_model_on_device(model, device)
-
-    def prepare_inputs(image: List[torch.Tensor]) -> Dict[str, torch.Tensor]:
-        pil = _tensor_to_pil(image[0])
-        inputs = processor(images=pil, text=COCO_GROUNDING_PROMPT, return_tensors="pt")
-        return _to_device_tree(inputs, device)
-
-    def run_fn(inputs: Dict[str, torch.Tensor]) -> Any:
-        return model(**inputs)
-
-    spec = ModelSpec(
-        name="Grounding DINO (HF, tiny)",
-        short_name="grounding_dino_hf_tiny",
-        paradigm="transformer",
-        has_mask_head=False,
-        hook_targets=(
-            HookTarget("Backbone", ("backbone", "model.backbone")),
-            HookTarget("Text-Encoder", ("text_encoder", "language_model", "bert"), optional=True),
-            HookTarget("Encoder", ("encoder", "transformer.encoder"), optional=True),
-            HookTarget("Decoder", ("decoder", "transformer.decoder"), optional=True),
-            HookTarget("Head", ("bbox_embed", "class_embed", "head"), optional=True),
-            HookTarget("PostProcess", ("post_process", "postprocess", "nms"), optional=True),
-        ),
-    )
-    model = _attach_spec(model, spec, ("backbone", "model.backbone"))
-    handles, labels = inject_submodule_hooks(model, has_mask_head=False)
-
-    return DetectionModelWrapper(
-        name=spec.name,
-        short_name=spec.short_name,
-        model=model,
-        paradigm=spec.paradigm,
-        has_mask_head=False,
-        submodule_labels=labels,
-        hook_handles=handles,
-        prepare_inputs_fn=prepare_inputs,
-        run_fn=run_fn,
-    )
-
-
-# =============================================================================
-# Registry
-# =============================================================================
-
-MODEL_REGISTRY: Dict[str, Callable[[torch.device], DetectionModelWrapper]] = {
-    # Sanity/baseline model retained for compatibility.
-    "faster_rcnn_r50": build_faster_rcnn_r50,
-    "rtdetr_hf_r18": build_rtdetr_hf_r18,
-    "rtdetr_hf_r50": build_rtdetr_hf_r50,
-    "rtdetr_hf_r101": build_rtdetr_hf_r101,
-    "grounding_dino_hf_tiny": build_grounding_dino_hf,
+MODEL_GROUPS: Dict[str, List[str]] = {
+    "p6": HF_RTDETR_MODELS,
+    "p6_hf": HF_RTDETR_MODELS,
+    "hf": HF_RTDETR_MODELS,
+    "smoke": ["dummy_tiny"],
 }
 
 
-P6_MODEL_NAMES: Tuple[str, ...] = (
-    "rtdetr_hf_r18",
-    "rtdetr_hf_r50",
-    "rtdetr_hf_r101",
-    "grounding_dino_hf_tiny",
-)
+def get_all_model_names(include_internal: bool = False) -> List[str]:
+    names = sorted(MODEL_REGISTRY.keys())
+    if not include_internal:
+        names = [x for x in names if not x.startswith("dummy_")]
+    return names
 
 
-def get_all_model_names() -> List[str]:
-    return sorted(MODEL_REGISTRY.keys())
+def resolve_model_list(models_arg: str, allow_internal: bool = False) -> List[str]:
+    key = models_arg.strip().lower()
+    if key in MODEL_GROUPS:
+        names = MODEL_GROUPS[key]
+    elif key == "all":
+        names = get_all_model_names(include_internal=allow_internal)
+    else:
+        names = [x.strip() for x in models_arg.split(",") if x.strip()]
+    valid = set(get_all_model_names(include_internal=allow_internal))
+    unknown = [x for x in names if x not in valid]
+    if unknown:
+        raise ValueError(f"Unknown models {unknown}. Valid: {sorted(valid)}; groups: {sorted(MODEL_GROUPS)}")
+    return names
 
 
-def get_p6_model_names() -> List[str]:
-    return list(P6_MODEL_NAMES)
-
-
-def build_model(name: str, device: torch.device) -> DetectionModelWrapper:
+def build_model(name: str, device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
     if name not in MODEL_REGISTRY:
-        available = ", ".join(get_all_model_names())
-        raise ValueError(f"Unknown model '{name}'. Available models: {available}")
-    return MODEL_REGISTRY[name](device)
+        raise ValueError(f"Unknown model {name}. Valid: {get_all_model_names(include_internal=True)}")
+    return MODEL_REGISTRY[name](device, precision)

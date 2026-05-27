@@ -1,569 +1,434 @@
-"""
-benchmark.py — Main Benchmarking Pipeline
-==========================================
-
-This is the CLI entry point for the object detection micro-benchmarking suite.
-It orchestrates the full pipeline:
-
-1. Load a representative image and move it to GPU.
-2. For each model (Faster R-CNN R50, R101, Mask R-CNN R50):
-   a. Build model with COCO-pretrained weights.
-   b. Inject sub-module profiling hooks.
-   c. Warmup (50 passes, no timing).
-   d. CUDA Event benchmark (1000 passes) → mean ± std latency.
-   e. torch.profiler pass (16 steps) → Chrome trace + TensorBoard.
-   f. Print terminal summary with top-5 CUDA kernels.
-   g. Cleanup hooks + free GPU memory.
-3. Save consolidated CSV with all results.
-4. Generate visualization charts.
-5. Package all outputs into results.zip for Colab download.
-
-Usage (in Colab)
-----------------
-.. code-block:: bash
-
-    !python -m benchmark.benchmark
-
-Usage (local)
--------------
-.. code-block:: bash
-
-    python -m benchmark.benchmark --output-dir ./outputs --bench-iters 1000
-"""
+"""Main CLI for the DSAI P6 Hugging Face-only benchmark/profiling protocol."""
 
 from __future__ import annotations
 
 import argparse
-import csv
 import os
+import platform
 import shutil
 import sys
 import zipfile
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 import pandas as pd
 import torch
+import yaml
 
-from benchmark.dataset import get_image_info, load_representative_image
-from benchmark.models_setup import (
-    MODEL_REGISTRY,
-    DetectionModelWrapper,
-    build_model,
-    get_all_model_names,
-    get_p6_model_names,
-    inject_backbone_op_hooks,
+from benchmark.coco_eval import run_coco_map_evaluation, write_map_csv
+from benchmark.dataset import (
+    CocoSubsetLoader,
+    ImageSample,
+    load_single_image_fallback,
+    make_dry_run_samples,
+    materialize_coco_subset,
 )
+from benchmark.models_setup import build_model, inject_backbone_op_hooks, resolve_model_list
 from benchmark.profiler_utils import (
-    create_profiler_context,
+    estimate_system_breakdown,
     extract_backbone_op_times,
-    extract_submodule_times,
+    extract_labeled_times,
     extract_top_kernels,
-    print_benchmark_summary,
-    run_cuda_event_benchmark,
+    run_latency_benchmark,
+    run_profiler_pass,
     warmup,
 )
+from benchmark.visualize import generate_aggregate_charts, generate_model_charts
 
 
-# ============================================================================
-# CLI Argument Parsing
-# ============================================================================
+class LazyCocoSampleSequence(Sequence[ImageSample]):
+    def __init__(self, loader: CocoSubsetLoader, limit: Optional[int] = None) -> None:
+        self.loader = loader
+        self.limit = limit or len(loader)
+
+    def __len__(self) -> int:
+        return self.limit
+
+    def __getitem__(self, index: int) -> ImageSample:
+        if isinstance(index, slice):
+            start, stop, step = index.indices(self.limit)
+            return [self.loader.get(i) for i in range(start, stop, step)]  # type: ignore[return-value]
+        return self.loader.get(index)
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse command-line arguments for the benchmark pipeline.
-
-    Returns
-    -------
-    argparse.Namespace
-        Parsed arguments with the following fields:
-        - ``image_path``: Path to representative image (or None for auto).
-        - ``output_dir``: Base output directory.
-        - ``models``: List of model short names to benchmark.
-        - ``warmup_iters``: Number of warmup iterations.
-        - ``bench_iters``: Number of timed iterations.
-        - ``skip_profiler``: If True, skip torch.profiler pass.
-        - ``skip_viz``: If True, skip chart generation.
-        - ``no_zip``: If True, skip results.zip creation.
-    """
-    parser = argparse.ArgumentParser(
-        description="Object Detection Micro-Benchmarking Suite",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Examples:\n"
-            "  python -m benchmark.benchmark --models p6              # P6 models\n"
-            "  python -m benchmark.benchmark --models rtdetr_hf_r50   # Single model\n"
-            "  python -m benchmark.benchmark --bench-iters 100        # Quick test\n"
-            "  python -m benchmark.benchmark --skip-profiler          # Timing only\n"
-        ),
-    )
-
-    parser.add_argument(
-        "--image-path",
-        type=str,
-        default=None,
-        help="Path to representative image. Default: auto-download COCO 397133.",
-    )
-    parser.add_argument(
-        "--output-dir",
-        type=str,
-        default="./outputs",
-        help="Base directory for all output files. Default: ./outputs",
-    )
-    parser.add_argument(
-        "--models",
-        type=str,
-        default="p6",
-        help=(
-            "Comma-separated list of model names to benchmark. "
-            f"Options: {', '.join(get_all_model_names())}, p6, all. Default: p6"
-        ),
-    )
-    parser.add_argument(
-        "--warmup-iters",
-        type=int,
-        default=50,
-        help="Number of warmup iterations (default: 50).",
-    )
-    parser.add_argument(
-        "--bench-iters",
-        type=int,
-        default=1000,
-        help="Number of timed iterations for CUDA Event benchmark (default: 1000).",
-    )
-    parser.add_argument(
-        "--skip-profiler",
-        action="store_true",
-        help="Skip the torch.profiler pass (only run CUDA Event timing).",
-    )
-    parser.add_argument(
-        "--skip-viz",
-        action="store_true",
-        help="Skip chart generation.",
-    )
-    parser.add_argument(
-        "--no-zip",
-        action="store_true",
-        help="Do not create results.zip at the end.",
-    )
-
+    parser = argparse.ArgumentParser(description="DSAI P6 Hugging Face-only COCO benchmark/profiling protocol")
+    parser.add_argument("--owner", default="P6", help="Owner folder under output-dir (default: P6)")
+    parser.add_argument("--models", default="p6_hf", help="Model group/name list: p6, p6_hf, hf, smoke, or comma list")
+    parser.add_argument("--output-dir", default="./outputs", help="Base output directory")
+    parser.add_argument("--coco-images-dir", default=None, help="Path to COCO val2017 image directory")
+    parser.add_argument("--coco-root", default=None, help="Optional COCO root; val2017 is used if coco-images-dir is absent")
+    parser.add_argument("--ann-file", default=None, help="Path to instances_val2017.json")
+    parser.add_argument("--subset-size", type=int, default=2000, help="COCO subset size (protocol default: 2000)")
+    parser.add_argument("--subset-seed", type=int, default=42, help="COCO subset RNG seed (protocol default: 42)")
+    parser.add_argument("--subset-ids-file", default=None, help="Optional shared subset id file")
+    parser.add_argument("--batch-size", type=int, default=1, help="Must remain 1 for protocol compliance")
+    parser.add_argument("--warmup-iters", type=int, default=50)
+    parser.add_argument("--bench-iters", type=int, default=1000)
+    parser.add_argument("--precision", choices=["fp32", "fp16"], default="fp32")
+    parser.add_argument("--device", default="cuda", help="cuda or cpu. Protocol runs require cuda/T4.")
+    parser.add_argument("--profile-wait-steps", type=int, default=1)
+    parser.add_argument("--profile-warmup-steps", type=int, default=5)
+    parser.add_argument("--profile-active-steps", type=int, default=10)
+    parser.add_argument("--skip-profiler", action="store_true")
+    parser.add_argument("--skip-viz", action="store_true")
+    parser.add_argument("--skip-map", action="store_true", help="Skip COCO mAP evaluation")
+    parser.add_argument("--map-max-images", type=int, default=2000)
+    parser.add_argument("--allow-single-image-fallback", action="store_true", help="Smoke/demo only; not final protocol compliant")
+    parser.add_argument("--dry-run", action="store_true", help="CPU-only smoke test; not final protocol compliant")
+    parser.add_argument("--no-zip", action="store_true")
+    parser.add_argument("--zip-name", default="dsai_p6_hf_only_results.zip")
     return parser.parse_args()
 
 
-# ============================================================================
-# Pipeline Helpers
-# ============================================================================
+def _device_from_args(args: argparse.Namespace) -> torch.device:
+    if args.dry_run:
+        return torch.device("cpu")
+    device = torch.device(args.device)
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA is not available in this environment. Use --dry-run for smoke checks only.")
+    if device.type != "cuda":
+        raise RuntimeError("The professor protocol requires CUDA Event timing on a T4 GPU. Use --dry-run only for checks.")
+    return device
 
 
-def _resolve_model_list(models_arg: str) -> List[str]:
-    """Resolve the ``--models`` CLI argument into a list of model names.
-
-    Parameters
-    ----------
-    models_arg : str
-        Either ``"all"`` or a comma-separated list of model short names.
-
-    Returns
-    -------
-    List[str]
-        Validated list of model short names.
-
-    Raises
-    ------
-    ValueError
-        If any model name is not recognized.
-    """
-    normalized = models_arg.strip().lower()
-    if normalized == "all":
-        return get_all_model_names()
-    if normalized == "p6":
-        return get_p6_model_names()
-    if normalized == "p6_hf":
-        return ["rtdetr_hf_r18", "rtdetr_hf_r50", "rtdetr_hf_r101"]
-
-    names = [n.strip() for n in models_arg.split(",")]
-    valid_names = set(get_all_model_names())
-    for name in names:
-        if name not in valid_names:
-            raise ValueError(
-                f"Unknown model '{name}'. "
-                f"Valid options: {', '.join(sorted(valid_names))}"
-            )
-    return names
+def _resolve_coco_images_dir(args: argparse.Namespace) -> Optional[Path]:
+    if args.coco_images_dir:
+        return Path(args.coco_images_dir)
+    if args.coco_root:
+        candidate = Path(args.coco_root) / "val2017"
+        return candidate
+    return None
 
 
-def _save_latency_csv(
-    all_latencies: Dict[str, np.ndarray],
-    output_dir: str,
-) -> str:
-    """Save per-iteration latencies to a CSV file.
-
-    Parameters
-    ----------
-    all_latencies : Dict[str, np.ndarray]
-        Mapping from model name to array of latencies (ms).
-    output_dir : str
-        Output directory.
-
-    Returns
-    -------
-    str
-        Path to the saved CSV file.
-    """
-    results_dir = os.path.join(output_dir, "results")
-    os.makedirs(results_dir, exist_ok=True)
-    csv_path = os.path.join(results_dir, "latencies.csv")
-
-    # Find the maximum number of iterations across all models
-    max_iters = max(len(v) for v in all_latencies.values())
-
-    with open(csv_path, "w", newline="") as f:
-        writer = csv.writer(f)
-        # Header
-        writer.writerow(["iteration"] + list(all_latencies.keys()))
-        # Data rows
-        for i in range(max_iters):
-            row = [i]
-            for model_name in all_latencies:
-                lats = all_latencies[model_name]
-                row.append(f"{lats[i]:.4f}" if i < len(lats) else "")
-            writer.writerow(row)
-
-    print(f"[benchmark] Latencies saved to {csv_path}")
-    return csv_path
-
-
-def _save_summary_csv(
-    summary_rows: List[Dict[str, Any]],
-    output_dir: str,
-) -> str:
-    """Save a summary CSV with mean/std/sub-module times for all models.
-
-    Parameters
-    ----------
-    summary_rows : List[Dict[str, Any]]
-        List of dictionaries, one per model, with benchmark results.
-    output_dir : str
-        Output directory.
-
-    Returns
-    -------
-    str
-        Path to the saved CSV file.
-    """
-    results_dir = os.path.join(output_dir, "results")
-    os.makedirs(results_dir, exist_ok=True)
-    csv_path = os.path.join(results_dir, "summary.csv")
-
-    df = pd.DataFrame(summary_rows)
-    df.to_csv(csv_path, index=False)
-    print(f"[benchmark] Summary saved to {csv_path}")
-    return csv_path
-
-
-def _create_results_zip(output_dir: str) -> str:
-    """Package all output files into a single ZIP archive.
-
-    This is designed for Google Colab, where users need to download
-    results easily via ``google.colab.files.download()``.
-
-    Parameters
-    ----------
-    output_dir : str
-        The output directory to zip.
-
-    Returns
-    -------
-    str
-        Path to the created ZIP file.
-    """
-    zip_path = os.path.join(output_dir, "results.zip")
-
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for root, dirs, files in os.walk(output_dir):
-            for file in files:
-                if file == "results.zip":
-                    continue  # Don't include the zip inside itself
-                file_path = os.path.join(root, file)
-                arcname = os.path.relpath(file_path, output_dir)
-                zf.write(file_path, arcname)
-
-    size_mb = os.path.getsize(zip_path) / (1024 * 1024)
-    print(f"[benchmark] Results packaged: {zip_path} ({size_mb:.1f} MB)")
-
-    # Attempt Colab auto-download (silently skip if not in Colab)
-    try:
-        from google.colab import files  # type: ignore[import]
-        files.download(zip_path)
-        print("[benchmark] Download triggered in Colab.")
-    except ImportError:
-        print("[benchmark] Not in Colab — download the ZIP manually.")
-
-    return zip_path
-
-
-# ============================================================================
-# Run Profiler Pass
-# ============================================================================
-
-
-def _run_profiler_pass(
-    wrapper: DetectionModelWrapper,
-    prepared_inputs: Any,
-    output_dir: str,
-) -> Dict[str, Any]:
-    """Run the torch.profiler pass for a single model.
-
-    This runs a fixed number of profiling steps (default: 16 = 1 wait +
-    5 warmup + 10 active) under ``torch.profiler.profile``. The results
-    are exported as Chrome Tracing JSON and TensorBoard logs.
-
-    After profiling, this function also injects fine-grained backbone
-    operation hooks and runs a second short profiling pass to capture
-    the Conv2d/BatchNorm/ReLU breakdown.
-
-    Parameters
-    ----------
-    wrapper : DetectionModelWrapper
-        The instrumented model wrapper.
-    image : List[torch.Tensor]
-        Input image on GPU.
-    output_dir : str
-        Base output directory for traces and logs.
-
-    Returns
-    -------
-    Dict[str, Any]
-        Dictionary containing:
-        - ``submodule_times``: Per-sub-module CUDA times (ms).
-        - ``top_kernels``: DataFrame of top-5 CUDA kernels.
-        - ``backbone_op_times``: Backbone operation breakdown (ms).
-    """
-    # --- Pass 1: Sub-module profiling ---
-    total_steps = 1 + 5 + 10  # wait + warmup + active
-    prof = create_profiler_context(output_dir, wrapper.short_name)
-
-    print(f"[benchmark] Running torch.profiler ({total_steps} steps)...")
-    with torch.no_grad(), prof:
-        for step in range(total_steps):
-            _ = wrapper.run(prepared_inputs)
-            prof.step()
-
-    # Extract sub-module times and top kernels
-    submodule_times = extract_submodule_times(prof, wrapper.submodule_labels)
-    top_kernels = extract_top_kernels(prof, top_k=5)
-
-    # --- Pass 2: Backbone operation breakdown ---
-    # Inject finer-grained hooks into the backbone body
-    backbone_handles, backbone_labels = inject_backbone_op_hooks(wrapper.model)
-
-    bb_prof = create_profiler_context(
-        output_dir, f"{wrapper.short_name}_backbone_ops"
+def _prepare_samples(args: argparse.Namespace, owner_dir: Path) -> Sequence[ImageSample]:
+    sample_device = torch.device("cpu")
+    if args.dry_run:
+        return make_dry_run_samples(max(2, min(args.subset_size, 8)), sample_device)
+    images_dir = _resolve_coco_images_dir(args)
+    if args.ann_file and images_dir:
+        subset_file = Path(args.subset_ids_file) if args.subset_ids_file else owner_dir / "shared" / f"coco_val2017_subset_seed{args.subset_seed}_{args.subset_size}.txt"
+        records = materialize_coco_subset(
+            annotation_file=args.ann_file,
+            subset_ids_file=subset_file,
+            subset_size=args.subset_size,
+            seed=args.subset_seed,
+        )
+        if len(records) != args.subset_size:
+            raise RuntimeError(f"Expected {args.subset_size} subset records, got {len(records)}")
+        loader = CocoSubsetLoader(records, images_dir, sample_device)
+        return LazyCocoSampleSequence(loader, limit=len(records))
+    if args.allow_single_image_fallback:
+        return [load_single_image_fallback(sample_device)]
+    raise RuntimeError(
+        "Missing COCO paths. Provide --coco-images-dir /path/to/val2017 and "
+        "--ann-file /path/to/instances_val2017.json. The single-image fallback "
+        "is only for smoke tests and must be explicitly enabled."
     )
-    bb_total_steps = 1 + 5 + 10
-    print(f"[benchmark] Running backbone op profiling ({bb_total_steps} steps)...")
-    with torch.no_grad(), bb_prof:
-        for step in range(bb_total_steps):
-            _ = wrapper.run(prepared_inputs)
-            bb_prof.step()
 
-    backbone_op_times = extract_backbone_op_times(bb_prof)
 
-    # Clean up backbone hooks (sub-module hooks remain for potential reuse)
-    for handle in backbone_handles:
-        handle.remove()
-
+def _environment_row(device: torch.device) -> Dict[str, Any]:
+    gpu_name = "CPU"
+    gpu_mem_gb = 0.0
+    if device.type == "cuda" and torch.cuda.is_available():
+        gpu_name = torch.cuda.get_device_name(device)
+        gpu_mem_gb = torch.cuda.get_device_properties(device).total_memory / (1024.0**3)
     return {
-        "submodule_times": submodule_times,
-        "top_kernels": top_kernels,
-        "backbone_op_times": backbone_op_times,
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "torch": str(torch.__version__),
+        "cuda_runtime": str(torch.version.cuda),
+        "gpu": gpu_name,
+        "gpu_mem_gb": gpu_mem_gb,
     }
 
 
-# ============================================================================
-# Main Pipeline
-# ============================================================================
+def _write_config(
+    path: Path,
+    args: argparse.Namespace,
+    model_info: Dict[str, Any],
+    env: Dict[str, Any],
+    dry_run: bool,
+) -> None:
+    config = {
+        "protocol": {
+            "dataset": "COCO val2017",
+            "subset_size": args.subset_size,
+            "subset_seed": args.subset_seed,
+            "batch_size": args.batch_size,
+            "warmup_iters": args.warmup_iters,
+            "timed_iters": args.bench_iters,
+            "latency_timer": "torch.cuda.Event" if not dry_run else "CPU wall timer (dry-run only)",
+            "gpu_required": "NVIDIA Tesla T4",
+            "postprocessing_included": True,
+            "nms_included_or_marked": True,
+            "precision": args.precision,
+            "dry_run": bool(dry_run),
+        },
+        "model": model_info,
+        "environment": env,
+        "paths": {
+            "coco_images_dir": args.coco_images_dir,
+            "coco_root": args.coco_root,
+            "ann_file": args.ann_file,
+            "subset_ids_file": args.subset_ids_file,
+        },
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+
+
+def _save_csv(df: pd.DataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+
+
+def _create_empty_nvidia_notes(model_dir: Path) -> None:
+    ndir = model_dir / "nvidia_profiles"
+    ndir.mkdir(parents=True, exist_ok=True)
+    note = (
+        "Run benchmark/run_nvidia_profilers.sh on the T4 machine to generate "
+        "nsys_benchmark.nsys-rep, nsys_stats.txt, ncu_benchmark.ncu-rep and "
+        "ncu_summary.txt. If those files are absent, system_breakdown.csv uses "
+        "torch.profiler estimates only.\n"
+    )
+    for name in ["README_NVIDIA_PROFILES.txt", "nsys_stats.txt", "ncu_summary.txt"]:
+        p = ndir / name
+        if not p.exists():
+            p.write_text(note, encoding="utf-8")
+
+
+def _aggregate(owner_dir: Path, model_dirs: List[Path]) -> None:
+    results_dir = owner_dir / "results"
+    results_dir.mkdir(parents=True, exist_ok=True)
+    mapping = {
+        "summary.csv": "all_summary.csv",
+        "submodules.csv": "all_submodules.csv",
+        "backbone_ops.csv": "all_backbone_ops.csv",
+        "kernels.csv": "all_kernels.csv",
+        "system_breakdown.csv": "all_system_breakdown.csv",
+    }
+    for local_name, global_name in mapping.items():
+        frames: List[pd.DataFrame] = []
+        for model_dir in model_dirs:
+            f = model_dir / "results" / local_name
+            if f.exists():
+                frames.append(pd.read_csv(f))
+        if frames:
+            pd.concat(frames, ignore_index=True).to_csv(results_dir / global_name, index=False)
+    summary_path = results_dir / "all_summary.csv"
+    if summary_path.exists():
+        summary = pd.read_csv(summary_path)
+        sort_col = "mean_cuda_latency_ms"
+        leaderboard_cols = [
+            "rank",
+            "short_name",
+            "model",
+            "checkpoint",
+            "mean_cuda_latency_ms",
+            "std_cuda_latency_ms",
+            "throughput_fps_cuda",
+            "mAP_50_95",
+            "AP50",
+        ]
+        summary = summary.sort_values(sort_col, ascending=True).reset_index(drop=True)
+        summary.insert(0, "rank", np.arange(1, len(summary) + 1))
+        available = [c for c in leaderboard_cols if c in summary.columns]
+        summary[available].to_csv(results_dir / "leaderboard.csv", index=False)
+
+
+def _zip_dir(root_dir: Path, zip_path: Path) -> Path:
+    if zip_path.exists():
+        zip_path.unlink()
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for path in root_dir.rglob("*"):
+            if path.is_file() and path.resolve() != zip_path.resolve():
+                zf.write(path, path.relative_to(root_dir.parent))
+    return zip_path
+
+
+def run_one_model(
+    model_name: str,
+    args: argparse.Namespace,
+    owner_dir: Path,
+    samples: Sequence[ImageSample],
+    device: torch.device,
+    env: Dict[str, Any],
+) -> Path:
+    wrapper = build_model(model_name, device=device, precision=args.precision)
+    model_dir = owner_dir / wrapper.short_name
+    results_dir = model_dir / "results"
+    (model_dir / "traces").mkdir(parents=True, exist_ok=True)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    _create_empty_nvidia_notes(model_dir)
+
+    model_info = {
+        "name": wrapper.name,
+        "short_name": wrapper.short_name,
+        "family": wrapper.spec.family,
+        "paradigm": wrapper.spec.paradigm,
+        "checkpoint": wrapper.checkpoint,
+        "has_nms": wrapper.spec.has_nms,
+        "postprocess_included": wrapper.spec.postprocess_included,
+        "submodule_labels": wrapper.submodule_labels,
+        "missing_optional_hook_labels": wrapper.missing_hook_labels,
+    }
+    _write_config(model_dir / "config.yaml", args, model_info, env, dry_run=args.dry_run)
+
+    print(f"[benchmark] {wrapper.short_name}: warmup {args.warmup_iters}")
+    warmup(wrapper.prepare_inputs, wrapper.run, samples, args.warmup_iters, device)
+    print(f"[benchmark] {wrapper.short_name}: timing {args.bench_iters}")
+    lat_df, lat_stats = run_latency_benchmark(
+        wrapper.prepare_inputs,
+        wrapper.run,
+        samples,
+        args.bench_iters,
+        device,
+        dry_run=args.dry_run,
+    )
+    _save_csv(lat_df, results_dir / "latencies.csv")
+
+    prof = None
+    sub_df = pd.DataFrame(columns=["model", "short_name", "submodule", "cuda_time_ms", "cpu_time_ms", "calls", "percent_of_labeled_cuda"])
+    ops_df = pd.DataFrame(columns=["model", "short_name", "operation", "cuda_time_ms", "cpu_time_ms", "calls", "percent_of_backbone_ops_cuda"])
+    kernels_df = pd.DataFrame(columns=["model", "short_name", "rank", "kernel_name", "self_cuda_time_ms", "cpu_time_ms", "calls", "cuda_mem_mb"])
+
+    if not args.skip_profiler:
+        print(f"[benchmark] {wrapper.short_name}: torch.profiler submodules")
+        prof = run_profiler_pass(
+            wrapper.prepare_inputs,
+            wrapper.run,
+            samples,
+            model_dir,
+            wrapper.short_name,
+            device,
+            wait_steps=args.profile_wait_steps,
+            warmup_steps=args.profile_warmup_steps,
+            active_steps=args.profile_active_steps,
+        )
+        sub_df = extract_labeled_times(prof, wrapper.submodule_labels).rename(columns={"label": "submodule"})
+        sub_df.insert(0, "short_name", wrapper.short_name)
+        sub_df.insert(0, "model", wrapper.name)
+        kernels_df = extract_top_kernels(prof, top_k=5)
+        kernels_df.insert(0, "short_name", wrapper.short_name)
+        kernels_df.insert(0, "model", wrapper.name)
+
+        print(f"[benchmark] {wrapper.short_name}: torch.profiler backbone ops")
+        op_handles, _ = inject_backbone_op_hooks(wrapper.model, wrapper.spec.op_roots)
+        try:
+            bb_prof = run_profiler_pass(
+                wrapper.prepare_inputs,
+                wrapper.run,
+                samples,
+                model_dir,
+                f"{wrapper.short_name}_backbone_ops",
+                device,
+                wait_steps=args.profile_wait_steps,
+                warmup_steps=args.profile_warmup_steps,
+                active_steps=args.profile_active_steps,
+            )
+            ops_df = extract_backbone_op_times(bb_prof)
+            ops_df.insert(0, "short_name", wrapper.short_name)
+            ops_df.insert(0, "model", wrapper.name)
+        finally:
+            for h in op_handles:
+                h.remove()
+
+    _save_csv(sub_df, results_dir / "submodules.csv")
+    _save_csv(ops_df, results_dir / "backbone_ops.csv")
+    _save_csv(kernels_df, results_dir / "kernels.csv")
+
+    sys_df = estimate_system_breakdown(
+        prof,
+        kernels_df.drop(columns=["model", "short_name"], errors="ignore"),
+        nsys_stats_path=model_dir / "nvidia_profiles" / "nsys_stats.txt",
+        ncu_summary_path=model_dir / "nvidia_profiles" / "ncu_summary.txt",
+    )
+    sys_df.insert(0, "short_name", wrapper.short_name)
+    sys_df.insert(0, "model", wrapper.name)
+    _save_csv(sys_df, results_dir / "system_breakdown.csv")
+
+    map_metrics: Dict[str, Any] = {"mAP_50_95": np.nan, "AP50": np.nan, "AP75": np.nan}
+    if not args.skip_map and args.ann_file and not args.dry_run:
+        print(f"[benchmark] {wrapper.short_name}: COCO mAP on fixed subset")
+        map_json = results_dir / "coco_predictions.json"
+        map_metrics = run_coco_map_evaluation(
+            annotation_file=args.ann_file,
+            samples=samples,
+            prepare_fn=wrapper.prepare_inputs,
+            run_fn=wrapper.run,
+            output_to_coco_fn=wrapper.output_to_coco,
+            output_json_path=str(map_json),
+            max_images=min(args.map_max_images, len(samples)),
+        )
+    write_map_csv(map_metrics, str(results_dir / "map.csv"))
+
+    summary_row: Dict[str, Any] = {
+        "model": wrapper.name,
+        "short_name": wrapper.short_name,
+        "family": wrapper.spec.family,
+        "paradigm": wrapper.spec.paradigm,
+        "checkpoint": wrapper.checkpoint,
+        "batch_size": args.batch_size,
+        "subset_size": args.subset_size,
+        "subset_seed": args.subset_seed,
+        "warmup_iters": args.warmup_iters,
+        "bench_iters": args.bench_iters,
+        "precision": args.precision,
+        "postprocess_included": wrapper.spec.postprocess_included,
+        "has_nms": wrapper.spec.has_nms,
+        # Compatibility aliases used by some team aggregation scripts.
+        "mean_latency_ms": lat_stats["mean_cuda_latency_ms"],
+        "std_latency_ms": lat_stats["std_cuda_latency_ms"],
+        "throughput_fps": lat_stats["throughput_fps_cuda"],
+        **lat_stats,
+        **env,
+        **map_metrics,
+    }
+    _save_csv(pd.DataFrame([summary_row]), results_dir / "summary.csv")
+
+    if not args.skip_viz:
+        generate_model_charts(str(model_dir), wrapper.short_name)
+    wrapper.cleanup()
+    return model_dir
 
 
 def main() -> None:
-    """Execute the full benchmarking pipeline.
-
-    This is the main entry point when running:
-    ``python -m benchmark.benchmark``
-    """
     args = parse_args()
-
-    # ------------------------------------------------------------------
-    # Step 0: Validate environment
-    # ------------------------------------------------------------------
-    print("=" * 70)
-    print("  Object Detection Micro-Benchmarking Suite")
-    print("=" * 70)
-
-    if not torch.cuda.is_available():
-        print(
-            "\nERROR: CUDA is not available. This benchmark requires a GPU.\n"
-            "In Google Colab: Runtime → Change runtime type → T4 GPU\n"
-        )
-        sys.exit(1)
-
-    device = torch.device("cuda")
-    gpu_name = torch.cuda.get_device_name(device)
-    gpu_mem = torch.cuda.get_device_properties(device).total_memory / (1024**3)
-    print(f"\n  GPU: {gpu_name} ({gpu_mem:.1f} GB)")
-    print(f"  PyTorch: {torch.__version__}")
-    print(f"  CUDA: {torch.version.cuda}")
-    print()
-
-    # ------------------------------------------------------------------
-    # Step 1: Load representative image
-    # ------------------------------------------------------------------
-    print("-" * 70)
-    print("  Step 1: Loading representative image")
-    print("-" * 70)
-    image, orig_size = load_representative_image(
-        image_path=args.image_path, device=device
-    )
-    print(f"  Image info:\n{get_image_info()}\n")
-
-    # ------------------------------------------------------------------
-    # Step 2: Resolve model list
-    # ------------------------------------------------------------------
-    model_names = _resolve_model_list(args.models)
-    print(f"  Models to benchmark: {model_names}\n")
-
-    # ------------------------------------------------------------------
-    # Step 3: Run benchmarks
-    # ------------------------------------------------------------------
-    all_latencies: Dict[str, np.ndarray] = {}
-    summary_rows: List[Dict[str, Any]] = []
-    profiler_results: Dict[str, Dict[str, Any]] = {}
-
-    for model_name in model_names:
-        print("=" * 70)
-        print(f"  Benchmarking: {model_name}")
-        print("=" * 70)
-
-        # --- Build model ---
-        wrapper = build_model(model_name, device)
-        prepared_inputs = wrapper.prepare_inputs(image)
-        print(f"  Model: {wrapper.name}")
-        print(f"  Sub-module hooks: {wrapper.submodule_labels}")
-
-        # --- Warmup ---
-        warmup(wrapper.run, prepared_inputs, n_iters=args.warmup_iters)
-
-        # --- CUDA Event Benchmark ---
-        latencies, mean_ms, std_ms = run_cuda_event_benchmark(
-            wrapper.run, prepared_inputs, n_iters=args.bench_iters
-        )
-        all_latencies[wrapper.name] = latencies
-
-        # --- Profiler Pass ---
-        prof_result: Optional[Dict[str, Any]] = None
-        if not args.skip_profiler:
-            prof_result = _run_profiler_pass(wrapper, prepared_inputs, args.output_dir)
-            profiler_results[wrapper.name] = prof_result
-
-        # --- Print Summary ---
-        print_benchmark_summary(
-            model_name=wrapper.name,
-            mean_ms=mean_ms,
-            std_ms=std_ms,
-            n_iters=args.bench_iters,
-            submodule_times=(
-                prof_result["submodule_times"] if prof_result else None
-            ),
-            top_kernels=(
-                prof_result["top_kernels"] if prof_result else None
-            ),
-            backbone_op_times=(
-                prof_result["backbone_op_times"] if prof_result else None
-            ),
-        )
-
-        # --- Build summary row ---
-        row: Dict[str, Any] = {
-            "model": wrapper.name,
-            "short_name": wrapper.short_name,
-            "paradigm": wrapper.paradigm,
-            "has_mask_head": wrapper.has_mask_head,
-            "mean_latency_ms": mean_ms,
-            "std_latency_ms": std_ms,
-            "throughput_fps": 1000.0 / mean_ms,
-            "bench_iters": args.bench_iters,
-            "warmup_iters": args.warmup_iters,
-            "gpu": gpu_name,
-        }
-        # Add sub-module times if available
-        if prof_result and prof_result["submodule_times"]:
-            for label, time_ms in prof_result["submodule_times"].items():
-                row[f"submodule_{label}_ms"] = time_ms
-        if prof_result and prof_result["backbone_op_times"]:
-            for label, time_ms in prof_result["backbone_op_times"].items():
-                row[f"op_{label}_ms"] = time_ms
-
-        summary_rows.append(row)
-
-        # --- Cleanup ---
-        print(f"[benchmark] Cleaning up {wrapper.name}...")
-        wrapper.cleanup()
-
-    # ------------------------------------------------------------------
-    # Step 4: Save results
-    # ------------------------------------------------------------------
-    print("\n" + "=" * 70)
-    print("  Saving Results")
-    print("=" * 70)
-
-    _save_latency_csv(all_latencies, args.output_dir)
-    _save_summary_csv(summary_rows, args.output_dir)
-
-    # ------------------------------------------------------------------
-    # Step 5: Generate visualizations
-    # ------------------------------------------------------------------
-    if not args.skip_viz and profiler_results:
-        print("\n" + "-" * 70)
-        print("  Generating Visualizations")
-        print("-" * 70)
+    if args.batch_size != 1:
+        raise ValueError("Protocol violation: batch size must be 1.")
+    device = _device_from_args(args)
+    owner_dir = Path(args.output_dir) / args.owner
+    owner_dir.mkdir(parents=True, exist_ok=True)
+    samples = _prepare_samples(args, owner_dir)
+    env = _environment_row(device)
+    if not args.dry_run and "t4" not in str(env["gpu"]).lower():
+        print(f"[benchmark] WARNING: protocol GPU should be NVIDIA Tesla T4, detected {env['gpu']}")
+    model_names = resolve_model_list(args.models, allow_internal=args.dry_run)
+    print(f"[benchmark] models={model_names}")
+    print(f"[benchmark] output={owner_dir}")
+    model_dirs: List[Path] = []
+    failures: List[Dict[str, str]] = []
+    for name in model_names:
         try:
-            from benchmark.visualize import generate_all_charts
-
-            charts_dir = os.path.join(args.output_dir, "charts")
-            generate_all_charts(
-                summary_csv=os.path.join(args.output_dir, "results", "summary.csv"),
-                latencies=all_latencies,
-                output_dir=charts_dir,
-            )
+            model_dirs.append(run_one_model(name, args, owner_dir, samples, device, env))
         except Exception as exc:
-            print(f"[benchmark] WARNING: Chart generation failed: {exc}")
-            print("[benchmark] You can run visualize.py manually later.")
-
-    # ------------------------------------------------------------------
-    # Step 6: Package results
-    # ------------------------------------------------------------------
+            failures.append({"model": name, "error": repr(exc)})
+            print(f"[benchmark] ERROR for {name}: {exc}")
+            if args.dry_run:
+                raise
+    if failures:
+        _save_csv(pd.DataFrame(failures), owner_dir / "results" / "failures.csv")
+    _aggregate(owner_dir, model_dirs)
+    if not args.skip_viz:
+        generate_aggregate_charts(str(owner_dir))
     if not args.no_zip:
-        print("\n" + "-" * 70)
-        print("  Packaging Results")
-        print("-" * 70)
-        _create_results_zip(args.output_dir)
-
-    # ------------------------------------------------------------------
-    # Final summary
-    # ------------------------------------------------------------------
-    print("\n" + "=" * 70)
-    print("  ALL BENCHMARKS COMPLETE")
-    print("=" * 70)
-    print(f"\n  {'Model':<30} {'Mean (ms)':>12} {'Std (ms)':>12} {'FPS':>8}")
-    print(f"  {'-'*30} {'-'*12} {'-'*12} {'-'*8}")
-    for row in summary_rows:
-        print(
-            f"  {row['model']:<30} "
-            f"{row['mean_latency_ms']:>12.3f} "
-            f"{row['std_latency_ms']:>12.3f} "
-            f"{row['throughput_fps']:>8.1f}"
-        )
-    print()
+        zip_path = Path(args.output_dir) / args.zip_name
+        _zip_dir(owner_dir, zip_path)
+        print(f"[benchmark] ZIP saved: {zip_path}")
+    if failures:
+        raise RuntimeError(f"Some models failed: {failures}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+model,short_name,rank,kernel_name,self_cuda_time_ms,cpu_time_ms,calls,cuda_mem_mb
+Dummy Tiny Detector (dry-run only),dummy_tiny,1,aten::batch_norm,0.0,77.97809600000001,1,0.0
+Dummy Tiny Detector (dry-run only),dummy_tiny,2,aten::_batch_norm_impl_index,0.0,77.96452000000001,1,0.0
+Dummy Tiny Detector (dry-run only),dummy_tiny,3,aten::native_batch_norm,0.0,77.92927499999999,1,0.0
+Dummy Tiny Detector (dry-run only),dummy_tiny,4,aten::conv2d,0.0,11.506666999999997,2,0.0
+Dummy Tiny Detector (dry-run only),dummy_tiny,5,aten::convolution,0.0,11.48588400000001,2,0.0

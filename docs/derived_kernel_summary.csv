@@ -1,5 +1,0 @@
-Model,"Top GPU kernel categories (ms/step, share)"
-"RT-DETR (HF, R18)",convolution 7.8 (43%); GEMM / linear 4.3 (24%); elementwise 4.1 (23%); copy/concat 0.7 (4%); other kernel 0.4 (2%)
-"RT-DETR (HF, R50)",GEMM / linear 15.5 (34%); elementwise 13.7 (30%); convolution 13.2 (29%); copy/concat 1.1 (2%); grid sampling 0.8 (2%)
-"RT-DETR (HF, R101)",convolution 26.3 (35%); GEMM / linear 25.7 (34%); elementwise 19.9 (26%); copy/concat 1.2 (2%); grid sampling 1.0 (1%)
-"Grounding DINO (HF, tiny)",GEMM / linear 251.8 (45%); elementwise 91.2 (16%); copy/concat 90.6 (16%); grid sampling 57.7 (10%); reduction 30.7 (6%)
