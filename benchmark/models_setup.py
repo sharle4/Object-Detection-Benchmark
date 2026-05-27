@@ -45,12 +45,21 @@ def map_label_to_coco_category(label: int) -> int:
 def _to_device_tree(obj: Any, device: torch.device) -> Any:
     if torch.is_tensor(obj):
         return obj.to(device, non_blocking=True)
+    if hasattr(obj, "to") and callable(getattr(obj, "to")):
+        try:
+            return obj.to(device)
+        except Exception:
+            pass
     if isinstance(obj, dict):
         return {k: _to_device_tree(v, device) for k, v in obj.items()}
+    if hasattr(obj, "items") and callable(getattr(obj, "items")):
+        try:
+            return {k: _to_device_tree(v, device) for k, v in obj.items()}
+        except Exception:
+            pass
     if isinstance(obj, (list, tuple)):
         return type(obj)(_to_device_tree(v, device) for v in obj)
     return obj
-
 
 @dataclass(frozen=True)
 class HookTarget:
@@ -276,7 +285,15 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
         def prepare(sample: ImageSample) -> PreparedInputs:
             with record_function("PreProcess"):
                 inputs = processor(images=sample.pil_image, return_tensors="pt")
-            return PreparedInputs(_to_device_tree(inputs, device), sample, sample.original_size_hw)
+                inputs = _to_device_tree(inputs, device)
+
+            for key, value in (inputs.items() if hasattr(inputs, "items") else []):
+                if torch.is_tensor(value) and value.device != device:
+                    raise RuntimeError(
+                        f"Processor tensor {key} stayed on {value.device}, expected {device}."
+                    )
+
+            return PreparedInputs(inputs, sample, sample.original_size_hw)
 
         def run(prepared: PreparedInputs) -> Any:
             with record_function("Forward"):
