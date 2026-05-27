@@ -168,7 +168,14 @@ def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: 
     
     for evt in key_averages:
         name = evt.key
-        cuda_time_ms = evt.cuda_time_total / 1000.0 / num_images
+        
+        # Récupération robuste du temps matériel (microsecondes) selon la version de PyTorch
+        cuda_time_us = 0.0
+        for attr in ["cuda_time_total", "device_time_total"]:
+            if hasattr(evt, attr):
+                cuda_time_us = getattr(evt, attr)
+                break
+        cuda_time_ms = cuda_time_us / 1000.0 / num_images
         
         if name == "Backbone":
             macro_ms["backbone"] = cuda_time_ms
