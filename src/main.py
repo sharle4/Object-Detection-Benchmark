@@ -1,0 +1,104 @@
+import argparse
+import os
+import torch
+
+from src.utils import set_deterministic_seeds, export_json, format_standard_json, plot_macro_profiling
+from src.data import get_deterministic_dataloader
+from src.models import load_model, inject_profiling_hooks
+from src.profiling import (
+    run_warmup, 
+    run_latency_benchmark, 
+    run_map_benchmark, 
+    run_macro_profiling
+)
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Object Detection Profiling Pipeline")
+    parser.add_argument("--model", type=str, default="faster_rcnn_r50", 
+                        choices=["faster_rcnn_r50", "faster_rcnn_r101", "mask_rcnn_r50", "all"],
+                        help="Modèle à profiler")
+    parser.add_argument("--coco-root", type=str, required=True, help="Chemin vers les images COCO val2017")
+    parser.add_argument("--coco-ann", type=str, required=True, help="Chemin vers le fichier d'annotations JSON COCO")
+    parser.add_argument("--output-dir", type=str, default="outputs", help="Dossier de sortie")
+    parser.add_argument("--num-images", type=int, default=2000, help="Nombre d'images pour le subset")
+    parser.add_argument("--warmup", type=int, default=50, help="Nombre d'itérations de warmup")
+    parser.add_argument("--mock", action="store_true", help="Run with 5 images pour test rapide")
+    
+    return parser.parse_args()
+
+def run_pipeline(model_name: str, args):
+    print(f"\n{'='*50}\n Démarrage du pipeline pour : {model_name}\n{'='*50}")
+    
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if device.type != 'cuda':
+        print("ATTENTION: CUDA non détecté. Le profiling matériel sera invalide.")
+    
+    num_imgs_lat = 5 if args.mock else args.num_images
+    num_imgs_macro = 2 if args.mock else 100
+    warmup_iters = 2 if args.mock else args.warmup
+    
+    # 1. Setup & Data
+    print("\n[Phase 1] Setup & Data Loading")
+    set_deterministic_seeds(42)
+    model = load_model(model_name, device)
+    inject_profiling_hooks(model)
+    
+    dataloader = get_deterministic_dataloader(
+        root=args.coco_root,
+        annFile=args.coco_ann,
+        num_images=num_imgs_lat,
+        batch_size=1,
+        seed=42
+    )
+    
+    # 2. Warmup
+    print("\n[Phase 2] Warmup")
+    run_warmup(model, dataloader, device, iters=warmup_iters)
+    
+    # 3a. Latency
+    print("\n[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)")
+    p50, p90, p99 = run_latency_benchmark(model, dataloader, device, num_images=num_imgs_lat)
+    
+    # 3b. mAP
+    print("\n[Phase 3b] Benchmarking mAP (pycocotools)")
+    map_score = run_map_benchmark(model, dataloader, device)
+    
+    # 4. Macro-Profiling
+    print("\n[Phase 4] Macro-Profiling (torch.profiler)")
+    macro_ms = run_macro_profiling(model, dataloader, device, num_images=num_imgs_macro, output_dir=args.output_dir)
+    
+    # 5. Export JSON & Visualisation
+    print("\n[Phase 5] Export des résultats")
+    hardware_name = torch.cuda.get_device_name(0) if device.type == 'cuda' else "CPU"
+    json_data = format_standard_json(
+        model_name=model_name,
+        hardware="T4" if "T4" in hardware_name else hardware_name,
+        map_score=map_score,
+        p50=p50, p90=p90, p99=p99,
+        macro_ms=macro_ms
+    )
+    
+    json_path = os.path.join(args.output_dir, f"{model_name}_results.json")
+    export_json(json_data, json_path)
+    print(f"-> JSON exporté : {json_path}")
+    
+    plot_path = os.path.join(args.output_dir, "charts", f"{model_name}_macro.png")
+    plot_macro_profiling(macro_ms, plot_path)
+    print(f"-> Graphique exporté : {plot_path}")
+
+def main():
+    args = parse_args()
+    os.makedirs(args.output_dir, exist_ok=True)
+    
+    models_to_run = ["faster_rcnn_r50", "faster_rcnn_r101", "mask_rcnn_r50"] if args.model == "all" else [args.model]
+    
+    for m in models_to_run:
+        try:
+            run_pipeline(m, args)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            print(f"Erreur lors de l'exécution de {m} : {e}")
+
+if __name__ == "__main__":
+    main()
