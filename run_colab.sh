@@ -38,7 +38,17 @@ echo "[3/4] Vérification de NVIDIA Nsight Systems (nsys)..."
 if ! command -v nsys &> /dev/null; then
     echo "-> nsys introuvable. Installation..."
     apt-get update -qq
-    apt-get install -y -qq nsight-systems 2>/dev/null || echo "-> Installation nsys échouée (mode kernel hardware non garanti)."
+    # plusieurs versions dispo, on prend la plus récente possible
+    if apt-get install -y -qq nsight-systems-2024.6.2 2>/dev/null; then
+        echo "-> nsys installé avec succès (version 2024.6.2)."
+    elif apt-get install -y -qq nsight-systems-2024.5.1 2>/dev/null; then
+        echo "-> nsys installé avec succès (version 2024.5.1)."
+    elif apt-get install -y -qq nsight-systems-2023.4.4 2>/dev/null; then
+        echo "-> nsys installé avec succès (version 2023.4.4)."
+    else
+        # Fallback générique
+        apt-get install -y -qq nsight-systems 2>/dev/null || echo "-> Installation nsys échouée (mode kernel hardware non garanti)."
+    fi
 else
     echo "-> nsys installé."
 fi
