@@ -8,9 +8,9 @@ COCO_IMAGES_DIR="${COCO_IMAGES_DIR:-}"
 COCO_ROOT="${COCO_ROOT:-}"
 ANN_FILE="${ANN_FILE:-}"
 BENCH_ITERS="${BENCH_ITERS:-100}"
-WARMUP_ITERS="${WARMUP_ITERS:-20}"
+WARMUP_ITERS="${WARMUP_ITERS:-50}"
 
-COMMON_ARGS=(--owner "$OWNER" --output-dir "$OUTPUT_DIR" --bench-iters "$BENCH_ITERS" --warmup-iters "$WARMUP_ITERS" --skip-profiler --skip-viz --skip-map --no-zip)
+COMMON_ARGS=(--owner "$OWNER" --output-dir "$OUTPUT_DIR" --bench-iters "$BENCH_ITERS" --warmup-iters "$WARMUP_ITERS" --skip-profiler --skip-viz --skip-map --no-zip --subset-size 2000 --subset-seed 42 --batch-size 1 --map-max-images 2000)
 if [[ -n "$COCO_IMAGES_DIR" ]]; then COMMON_ARGS+=(--coco-images-dir "$COCO_IMAGES_DIR"); fi
 if [[ -n "$COCO_ROOT" ]]; then COMMON_ARGS+=(--coco-root "$COCO_ROOT"); fi
 if [[ -n "$ANN_FILE" ]]; then COMMON_ARGS+=(--ann-file "$ANN_FILE"); fi
