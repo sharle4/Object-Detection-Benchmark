@@ -2,7 +2,7 @@ import torch
 import torchvision
 from torchvision.models.detection import (
     fasterrcnn_resnet50_fpn, FasterRCNN_ResNet50_FPN_Weights,
-    fasterrcnn_resnet101_fpn, FasterRCNN_ResNet101_FPN_Weights,
+    fasterrcnn_resnet50_fpn_v2, FasterRCNN_ResNet50_FPN_V2_Weights,
     maskrcnn_resnet50_fpn, MaskRCNN_ResNet50_FPN_Weights
 )
 
@@ -13,8 +13,8 @@ def load_model(model_name: str, device: torch.device) -> torch.nn.Module:
     """
     if model_name == "faster_rcnn_r50":
         model = fasterrcnn_resnet50_fpn(weights=FasterRCNN_ResNet50_FPN_Weights.COCO_V1)
-    elif model_name == "faster_rcnn_r101":
-        model = fasterrcnn_resnet101_fpn(weights=FasterRCNN_ResNet101_FPN_Weights.COCO_V1)
+    elif model_name == "faster_rcnn_r50_v2":
+        model = fasterrcnn_resnet50_fpn_v2(weights=FasterRCNN_ResNet50_FPN_V2_Weights.COCO_V1)
     elif model_name == "mask_rcnn_r50":
         model = maskrcnn_resnet50_fpn(weights=MaskRCNN_ResNet50_FPN_Weights.COCO_V1)
     else:

@@ -15,7 +15,7 @@ from src.profiling import (
 def parse_args():
     parser = argparse.ArgumentParser(description="Object Detection Profiling Pipeline")
     parser.add_argument("--model", type=str, default="faster_rcnn_r50", 
-                        choices=["faster_rcnn_r50", "faster_rcnn_r101", "mask_rcnn_r50", "all"],
+                        choices=["faster_rcnn_r50", "faster_rcnn_r50_v2", "mask_rcnn_r50", "all"],
                         help="Modèle à profiler")
     parser.add_argument("--coco-root", type=str, required=True, help="Chemin vers les images COCO val2017")
     parser.add_argument("--coco-ann", type=str, required=True, help="Chemin vers le fichier d'annotations JSON COCO")
@@ -90,7 +90,7 @@ def main():
     args = parse_args()
     os.makedirs(args.output_dir, exist_ok=True)
     
-    models_to_run = ["faster_rcnn_r50", "faster_rcnn_r101", "mask_rcnn_r50"] if args.model == "all" else [args.model]
+    models_to_run = ["faster_rcnn_r50", "faster_rcnn_r50_v2", "mask_rcnn_r50"] if args.model == "all" else [args.model]
     
     for m in models_to_run:
         try:

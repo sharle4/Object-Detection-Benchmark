@@ -71,7 +71,7 @@ Pour une analyse descendante (Hardware) et identifier la répartition des charge
 
 Le module `src/main.py` expose les arguments suivants :
 
-- `--model` : Modèle cible (`faster_rcnn_r50`, `faster_rcnn_r101`, `mask_rcnn_r50`, ou `all`).
+- `--model` : Modèle cible (`faster_rcnn_r50`, `faster_rcnn_r50_v2`, `mask_rcnn_r50`, ou `all`).
 - `--coco-root` : (Requis) Chemin d'accès au dossier contenant les images JPEG.
 - `--coco-ann` : (Requis) Chemin d'accès au fichier JSON d'annotations COCO.
 - `--output-dir` : Dossier d'exportation (défaut : `outputs`).
