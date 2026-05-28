@@ -1,0 +1,225 @@
+
+==================================================
+ Démarrage du pipeline pour : faster_rcnn_r50
+==================================================
+
+[Phase 1] Setup & Data Loading
+loading annotations into memory...
+Done (t=0.47s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 50 itérations...
+Warmup: 100% 50/50 [00:06<00:00,  7.99it/s]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 2000 images...
+Latence: 100% 2000/2000 [04:00<00:00,  8.31it/s]
+[Latence] P50: 116.94ms | P90: 127.85ms | P99: 137.24ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+mAP Inference: 100% 2000/2000 [04:05<00:00,  8.14it/s]
+Loading and preparing results...
+DONE (t=0.34s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=5.24s).
+Accumulating evaluation results...
+DONE (t=1.77s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.148
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.228
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.160
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.095
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.164
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.202
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.121
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.187
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.196
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.132
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.205
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.245
+[mAP] Résultat mAP: 0.1484
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 100 images...
+/usr/local/lib/python3.12/dist-packages/torch/profiler/profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+Macro Profiling: 100% 100/100 [00:12<00:00,  7.97it/s]
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                           aten::conv2d         0.30%      37.602ms         6.30%     778.136ms     102.386us       0.000us         0.00%        6.875s     904.567us          7600  
+                                      aten::convolution         0.50%      61.617ms         6.00%     740.533ms      97.439us       0.000us         0.00%        6.875s     904.567us          7600  
+                                     aten::_convolution         0.70%      85.949ms         5.50%     678.916ms      89.331us       0.000us         0.00%        6.875s     904.567us          7600  
+                                aten::cudnn_convolution         3.26%     402.768ms         4.34%     536.382ms      70.577us        6.677s        59.03%        6.677s     878.489us          7600  
+                                               Backbone         0.00%       0.000us         0.00%       0.000us       0.000us        5.967s        52.76%        5.967s      59.668ms           100  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 12.350s
+Self CUDA time total: 11.310s
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs/faster_rcnn_r50_results.json
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+-> Graphique exporté : outputs/charts/faster_rcnn_r50_macro.png
+
+==================================================
+ Démarrage du pipeline pour : faster_rcnn_r50_v2
+==================================================
+
+[Phase 1] Setup & Data Loading
+Downloading: "https://download.pytorch.org/models/fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth" to /root/.cache/torch/hub/checkpoints/fasterrcnn_resnet50_fpn_v2_coco-dd69338a.pth
+100% 167M/167M [00:00<00:00, 208MB/s]
+loading annotations into memory...
+Done (t=0.52s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 50 itérations...
+Warmup: 100% 50/50 [00:08<00:00,  5.85it/s]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 2000 images...
+Latence: 100% 2000/2000 [05:35<00:00,  5.96it/s]
+[Latence] P50: 164.66ms | P90: 175.82ms | P99: 186.03ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+mAP Inference: 100% 2000/2000 [05:34<00:00,  5.98it/s]
+Loading and preparing results...
+DONE (t=0.08s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=10.00s).
+Accumulating evaluation results...
+DONE (t=1.74s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.184
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.261
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.201
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.134
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.202
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.237
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.144
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.220
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.231
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.174
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.244
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.278
+[mAP] Résultat mAP: 0.1841
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 100 images...
+Macro Profiling: 100% 100/100 [00:17<00:00,  5.88it/s]
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                           aten::conv2d         0.31%      52.373ms         5.33%     893.475ms     105.115us       0.000us         0.00%       11.337s       1.334ms          8500  
+                                      aten::convolution         0.48%      80.655ms         5.02%     841.102ms      98.953us       0.000us         0.00%       11.337s       1.334ms          8500  
+                                     aten::_convolution         0.67%     112.826ms         4.54%     760.447ms      89.464us       0.000us         0.00%       11.337s       1.334ms          8500  
+                                aten::cudnn_convolution         2.58%     432.498ms         3.60%     603.232ms      70.969us       11.200s        71.41%       11.201s       1.318ms          8500  
+                                               Backbone         0.00%       0.000us         0.00%       0.000us       0.000us        5.606s        35.74%        5.606s      56.058ms           100  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 16.768s
+Self CUDA time total: 15.684s
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs/faster_rcnn_r50_v2_results.json
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+-> Graphique exporté : outputs/charts/faster_rcnn_r50_v2_macro.png
+
+==================================================
+ Démarrage du pipeline pour : mask_rcnn_r50
+==================================================
+
+[Phase 1] Setup & Data Loading
+Downloading: "https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth" to /root/.cache/torch/hub/checkpoints/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth
+100% 170M/170M [00:01<00:00, 165MB/s]
+loading annotations into memory...
+Done (t=0.86s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 50 itérations...
+Warmup: 100% 50/50 [00:08<00:00,  6.20it/s]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 2000 images...
+Latence: 100% 2000/2000 [05:09<00:00,  6.46it/s]
+[Latence] P50: 143.68ms | P90: 197.64ms | P99: 232.70ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+mAP Inference: 100% 2000/2000 [05:10<00:00,  6.44it/s]
+Loading and preparing results...
+DONE (t=0.10s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=9.57s).
+Accumulating evaluation results...
+DONE (t=1.16s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.150
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.228
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.162
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.094
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.168
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.195
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.122
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.187
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.196
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.129
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.213
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.239
+[mAP] Résultat mAP: 0.1498
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 100 images...
+Macro Profiling: 100% 100/100 [00:17<00:00,  5.72it/s]
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                      aten::convolution         0.46%      74.576ms         5.21%     840.612ms     102.514us       0.000us         0.00%        7.281s     887.886us          8200  
+                                     aten::_convolution         0.66%     106.828ms         4.75%     766.036ms      93.419us       0.000us         0.00%        7.281s     887.886us          8200  
+                                           aten::conv2d         0.33%      53.154ms         5.46%     881.004ms     108.766us       0.000us         0.00%        7.003s     864.612us          8100  
+                                aten::cudnn_convolution         2.64%     426.256ms         3.60%     580.592ms      71.722us        6.767s        55.93%        6.770s     836.350us          8095  
+                                               Backbone         0.00%       0.000us         0.00%       0.000us       0.000us        5.458s        45.12%        5.458s      54.580ms           100  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 16.125s
+Self CUDA time total: 12.098s
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs/mask_rcnn_r50_results.json
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+-> Graphique exporté : outputs/charts/mask_rcnn_r50_macro.png
