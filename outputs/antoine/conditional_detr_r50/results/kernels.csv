@@ -1,0 +1,6 @@
+kernel,total_ms,calls,source
+aten::cudnn_convolution,30.010201966666834,54.0,torch.profiler aten (run Nsight cell for real kernel names)
+aten::add,8.882965566666757,177.0,torch.profiler aten (run Nsight cell for real kernel names)
+aten::addmm,8.264948800000203,134.0,torch.profiler aten (run Nsight cell for real kernel names)
+aten::mul,6.517455799999938,198.0,torch.profiler aten (run Nsight cell for real kernel names)
+aten::clamp_min_,5.270261333333171,49.0,torch.profiler aten (run Nsight cell for real kernel names)

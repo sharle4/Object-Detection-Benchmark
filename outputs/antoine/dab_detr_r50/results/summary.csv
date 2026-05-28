@@ -1,0 +1,2 @@
+model,gpu,batch_size,precision,n_warmup,n_iters,mean_ms,std_ms,p50_ms,p95_ms,p99_ms,fps,params_M,post_processing_included
+dab_detr_r50,NVIDIA Tesla T4,1,FP32,50,1000,82.32725438690186,1.2040785362738218,82.34436798095703,83.84969749450684,84.34066566467285,12.146645815496775,43.671517,False
