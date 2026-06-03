@@ -12,11 +12,11 @@ def load_model(model_name: str, device: torch.device) -> torch.nn.Module:
     pour garantir une baseline de recherche stricte et indiscutable (évite l'ambiguïté de DEFAULT).
     """
     if model_name == "faster_rcnn_r50":
-        model = fasterrcnn_resnet50_fpn(weights=FasterRCNN_ResNet50_FPN_Weights.COCO_V1)
+        model = fasterrcnn_resnet50_fpn(weights=FasterRCNN_ResNet50_FPN_Weights.COCO_V1, min_size=640, max_size=640)
     elif model_name == "faster_rcnn_r50_v2":
-        model = fasterrcnn_resnet50_fpn_v2(weights=FasterRCNN_ResNet50_FPN_V2_Weights.COCO_V1)
+        model = fasterrcnn_resnet50_fpn_v2(weights=FasterRCNN_ResNet50_FPN_V2_Weights.COCO_V1, min_size=640, max_size=640)
     elif model_name == "mask_rcnn_r50":
-        model = maskrcnn_resnet50_fpn(weights=MaskRCNN_ResNet50_FPN_Weights.COCO_V1)
+        model = maskrcnn_resnet50_fpn(weights=MaskRCNN_ResNet50_FPN_Weights.COCO_V1, min_size=640, max_size=640)
     else:
         raise ValueError(f"Modèle non supporté : {model_name}")
     
