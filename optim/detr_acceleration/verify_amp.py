@@ -67,7 +67,7 @@ def verify(model_name: str, run_map: bool = False) -> dict:
     m = _load_model(model_name)
     lat_base = _bench(m, x)
     out["configs"]["baseline_fp32"] = {"lat": lat_base}
-    print(f"[baseline fp32] mean={lat_base['mean_ms']:.2f}ms p95={lat_base['p95_ms']:.2f}ms "
+    print(f"[baseline fp32] mean={lat_base['mean_ms']:.2f}ms p95={lat_base['p95']:.2f}ms "
           f"fps={lat_base['fps']:.1f}")
 
     # --- autocast FP16 (weights FP32, activations cast) ---
@@ -77,7 +77,7 @@ def verify(model_name: str, run_map: bool = False) -> dict:
         lat_ac = _bench(wrapped, x)
         out["configs"]["autocast_fp16"] = {"lat": lat_ac, "dtype_split": split}
         sp = lat_base["mean_ms"] / lat_ac["mean_ms"]
-        print(f"[autocast fp16] mean={lat_ac['mean_ms']:.2f}ms p95={lat_ac['p95_ms']:.2f}ms "
+        print(f"[autocast fp16] mean={lat_ac['mean_ms']:.2f}ms p95={lat_ac['p95']:.2f}ms "
               f"fps={lat_ac['fps']:.1f}  ({sp:.3f}x)  op dtype split={split}")
     except Exception:  # noqa: BLE001
         import traceback; traceback.print_exc()
@@ -90,7 +90,7 @@ def verify(model_name: str, run_map: bool = False) -> dict:
         lat_half = _bench(mh, xh)
         out["configs"]["half_fp16"] = {"lat": lat_half}
         sp = lat_base["mean_ms"] / lat_half["mean_ms"]
-        print(f"[static half ] mean={lat_half['mean_ms']:.2f}ms p95={lat_half['p95_ms']:.2f}ms "
+        print(f"[static half ] mean={lat_half['mean_ms']:.2f}ms p95={lat_half['p95']:.2f}ms "
               f"fps={lat_half['fps']:.1f}  ({sp:.3f}x)")
     except Exception:  # noqa: BLE001
         import traceback; traceback.print_exc()
