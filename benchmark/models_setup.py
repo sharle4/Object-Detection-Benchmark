@@ -311,7 +311,7 @@ def _build_model_on_device(model: nn.Module, device: torch.device, precision: st
 
 
 def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> Callable[[torch.device, str], DetectionModelWrapper]:
-    def builder(device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+    def builder(device: torch.device, precision: str = "fp32", torch_compile: bool = False, compile_mode: str = "reduce-overhead") -> DetectionModelWrapper:
         try:
             from transformers import RTDetrForObjectDetection, RTDetrImageProcessor
         except Exception as exc:
@@ -322,6 +322,10 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
         processor = RTDetrImageProcessor.from_pretrained(model_id)
         model = RTDetrForObjectDetection.from_pretrained(model_id)
         model = _build_model_on_device(model, device, precision=precision)
+        if torch_compile:
+            print(f"[torch.compile] Compiling {short_name} with mode={compile_mode}")
+            mode_arg = None if compile_mode == "default" else compile_mode
+            model = torch.compile(model, mode=mode_arg, fullgraph=False, dynamic=None,)
         spec = ModelSpec(
             name=display_name,
             short_name=short_name,
@@ -421,7 +425,7 @@ class _DummyTinyDetector(nn.Module):
         return {"logits": logits}
 
 
-def build_dummy_tiny(device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+def build_dummy_tiny(device: torch.device, precision: str = "fp32", torch_compile: bool = False, compile_mode: str = "reduce-overhead") -> DetectionModelWrapper:
     model = _build_model_on_device(_DummyTinyDetector(), device, precision=precision)
     spec = ModelSpec(
         name="Dummy Tiny Detector (dry-run only)",
@@ -464,7 +468,7 @@ def build_dummy_tiny(device: torch.device, precision: str = "fp32") -> Detection
 
 HF_RTDETR_MODELS: List[str] = ["rtdetr_hf_r18", "rtdetr_hf_r50", "rtdetr_hf_r101"]
 
-MODEL_REGISTRY: Dict[str, Callable[[torch.device, str], DetectionModelWrapper]] = {
+MODEL_REGISTRY: Dict[str, Callable[[torch.device, str, bool, str], DetectionModelWrapper]] = {
     "rtdetr_hf_r18": _make_rtdetr_builder("PekingU/rtdetr_r18vd", "rtdetr_hf_r18", "RT-DETR (HF, R18)"),
     "rtdetr_hf_r50": _make_rtdetr_builder("PekingU/rtdetr_r50vd", "rtdetr_hf_r50", "RT-DETR (HF, R50)"),
     "rtdetr_hf_r101": _make_rtdetr_builder("PekingU/rtdetr_r101vd", "rtdetr_hf_r101", "RT-DETR (HF, R101)"),
@@ -501,7 +505,7 @@ def resolve_model_list(models_arg: str, allow_internal: bool = False) -> List[st
     return names
 
 
-def build_model(name: str, device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+def build_model(name: str, device: torch.device, precision: str = "fp32", torch_compile: bool = False, compile_mode: str = "reduce-overhead") -> DetectionModelWrapper:
     if name not in MODEL_REGISTRY:
         raise ValueError(f"Unknown model {name}. Valid: {get_all_model_names(include_internal=True)}")
-    return MODEL_REGISTRY[name](device, precision)
+    return MODEL_REGISTRY[name](device, precision, torch_compile, compile_mode)

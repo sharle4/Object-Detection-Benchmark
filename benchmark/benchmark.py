@@ -83,6 +83,22 @@ def parse_args() -> argparse.Namespace:
         "fp32 = baseline PyTorch eager FP32. "
         "amp_fp16 = PyTorch AMP autocast with float16 on CUDA."
     ))
+    parser.add_argument(
+    "--torch-compile",
+    action="store_true",
+    help="Enable torch.compile for the model forward pass.",
+    )
+    parser.add_argument(
+        "--compile-mode",
+        type=str,
+        default="reduce-overhead",
+        choices=["default", "reduce-overhead", "max-autotune"],
+        help=(
+            "torch.compile mode. "
+            "default = standard compilation; "
+            "reduce-overhead = good for batch size 1 / launch overhead; "
+            "max-autotune = slower compile, potentially faster inference."
+        ))
     return parser.parse_args()
 
 
@@ -169,6 +185,8 @@ def _write_config(
             "nms_included_or_marked": True,
             "precision": args.precision,
             "dry_run": bool(dry_run),
+            "torch_compile": bool(args.torch_compile),
+            "compile_mode": args.compile_mode,
         },
         "model": model_info,
         "environment": env,
@@ -260,7 +278,7 @@ def run_one_model(
     device: torch.device,
     env: Dict[str, Any],
 ) -> Path:
-    wrapper = build_model(model_name, device=device, precision=args.precision)
+    wrapper = build_model(model_name, device=device, precision=args.precision, torch_compile=args.torch_compile, compile_mode=args.compile_mode)
     model_dir = owner_dir / wrapper.short_name
     results_dir = model_dir / "results"
     (model_dir / "traces").mkdir(parents=True, exist_ok=True)
@@ -382,6 +400,8 @@ def run_one_model(
         "precision": args.precision,
         "postprocess_included": wrapper.spec.postprocess_included,
         "has_nms": wrapper.spec.has_nms,
+        "torch_compile": bool(args.torch_compile),
+        "compile_mode": args.compile_mode,
         # Compatibility aliases used by some team aggregation scripts.
         "mean_latency_ms": lat_stats["mean_cuda_latency_ms"],
         "std_latency_ms": lat_stats["std_cuda_latency_ms"],
