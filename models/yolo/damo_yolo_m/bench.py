@@ -124,12 +124,15 @@ def _adapter_from_boxlist(outputs, image_ids, image_sizes_hw, *, img_size: int =
 
 
 def main() -> dict:
+    # Seeds fixed to 42 throughout (protocol).
+    import random
+    import numpy as np
+    random.seed(42); np.random.seed(42)
+    torch.manual_seed(42); torch.cuda.manual_seed_all(42)
+
     model = load_model()
     device = next(model.parameters()).device
     n_params = sum(p.numel() for p in model.parameters())
-
-    x = torch.randn(1, 3, 640, 640, device=device)
-    lat = benchmark_inference(model, x, n_warmup=50, n_iters=1000)
 
     # DAMO-YOLO L35_M expects RGB in [0, 255] with no mean/std normalization
     # (see damo/config/augmentations.py: test_transform uses image_mean=[0,0,0],
@@ -138,6 +141,12 @@ def main() -> dict:
         n_images=2000, img_size=640,
         channel_order="rgb", scale=1.0,
     )
+    # Protocol latency input: a single REAL COCO val2017 image (index 0 of the
+    # seed=42 2000-image subset), same preprocessing as the mAP path below.
+    # (NMS is in the adapter, outside model(x), so latency is content-independent.)
+    x = ds[0][0].unsqueeze(0).to(device)
+    lat = benchmark_inference(model, x, n_warmup=50, n_iters=1000)
+
     mAP = evaluate_map(model, ds, output_adapter=damo_yolo_adapter)
 
     result = {

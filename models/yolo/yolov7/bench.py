@@ -1,7 +1,8 @@
 """Bench script for YOLOv7: latency + COCO mAP on the 2000-image seed=42 subset.
 
 The model is loaded with RepConv branches fused (see load.py for why). Latency
-uses a random (1,3,640,640) tensor; mAP uses the YOLO-letterboxed dataset.
+uses the index-0 image of the seed=42 2000-image COCO subset (RGB, [0,1]),
+the same letterboxed dataset used for mAP. Seeds fixed to 42 throughout.
 
 Invoke from repo root:
 
@@ -80,14 +81,23 @@ def yolov7_adapter(outputs, image_ids, image_sizes_hw, *,
 
 
 def main() -> dict:
+    # Seeds fixed to 42 throughout (protocol).
+    import random
+    import numpy as np
+    random.seed(42); np.random.seed(42)
+    torch.manual_seed(42); torch.cuda.manual_seed_all(42)
+
     model = load_model()
     device = next(model.parameters()).device
     n_params = sum(p.numel() for p in model.parameters())
 
-    x = torch.randn(1, 3, 640, 640, device=device)
+    # Protocol latency input: a single REAL COCO val2017 image (index 0 of the
+    # seed=42 2000-image subset), preprocessed exactly like the mAP path below.
+    # (NMS is in the adapter, outside model(x), so latency is content-independent.)
+    ds = get_coco_val_subset_yolo(n_images=2000, img_size=640)
+    x = ds[0][0].unsqueeze(0).to(device)
     lat = benchmark_inference(model, x, n_warmup=50, n_iters=1000)
 
-    ds = get_coco_val_subset_yolo(n_images=2000, img_size=640)
     mAP = evaluate_map(model, ds, output_adapter=yolov7_adapter)
 
     result = {

@@ -1,6 +1,7 @@
 """Bench script for YOLOX-m: latency + COCO mAP on the 2000-image seed=42 subset.
 
-Latency: random (1,3,640,640) tensor, 50 warmup + 1000 measured iters, CUDA events.
+Latency: index-0 image of the seed=42 2000-image COCO subset (BGR, [0,255]),
+50 warmup + 1000 measured iters, CUDA events. Seeds fixed to 42 throughout.
 mAP: 2000-image COCO val2017 subset via models.yolo._yolo_coco_dataset.
 
 Writes results/yolo/yolox_m.json. Invoke from repo root:
@@ -61,15 +62,24 @@ def yolox_adapter(outputs, image_ids, image_sizes_hw, *, img_size: int = 640):
 
 
 def main() -> dict:
+    # Seeds fixed to 42 throughout (protocol).
+    import random
+    import numpy as np
+    random.seed(42); np.random.seed(42)
+    torch.manual_seed(42); torch.cuda.manual_seed_all(42)
+
     model = load_model()
     device = next(model.parameters()).device
     n_params = sum(p.numel() for p in model.parameters())
 
-    x = torch.randn(1, 3, 640, 640, device=device)
-    lat = benchmark_inference(model, x, n_warmup=50, n_iters=1000)
-
+    # Protocol latency input: a single REAL COCO val2017 image (index 0 of the
+    # seed=42 2000-image subset), preprocessed exactly like the mAP path below.
+    # (NMS is in the adapter, outside model(x), so latency is content-independent.)
     ds = get_coco_val_subset_yolo(n_images=2000, img_size=640,
                                   channel_order="bgr", scale=1.0)
+    x = ds[0][0].unsqueeze(0).to(device)
+    lat = benchmark_inference(model, x, n_warmup=50, n_iters=1000)
+
     mAP = evaluate_map(model, ds, output_adapter=yolox_adapter)
 
     result = {
