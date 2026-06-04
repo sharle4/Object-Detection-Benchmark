@@ -83,6 +83,11 @@ def parse_args() -> argparse.Namespace:
         "fp32 = baseline PyTorch eager FP32. "
         "amp_fp16 = PyTorch AMP autocast with float16 on CUDA."
     ))
+    parser.add_argument(
+        "--cuda-graphs",
+        action="store_true",
+        help="Use manual CUDA Graph replay for RT-DETR forward pass.",
+    )
     return parser.parse_args()
 
 
@@ -169,6 +174,7 @@ def _write_config(
             "nms_included_or_marked": True,
             "precision": args.precision,
             "dry_run": bool(dry_run),
+            "cuda_graphs": bool(args.cuda_graphs),
         },
         "model": model_info,
         "environment": env,
@@ -260,7 +266,7 @@ def run_one_model(
     device: torch.device,
     env: Dict[str, Any],
 ) -> Path:
-    wrapper = build_model(model_name, device=device, precision=args.precision)
+    wrapper = build_model(model_name, device=device, precision=args.precision, cuda_graphs=args.cuda_graphs)
     model_dir = owner_dir / wrapper.short_name
     results_dir = model_dir / "results"
     (model_dir / "traces").mkdir(parents=True, exist_ok=True)
@@ -380,6 +386,7 @@ def run_one_model(
         "warmup_iters": args.warmup_iters,
         "bench_iters": args.bench_iters,
         "precision": args.precision,
+        "cuda_graphs": bool(args.cuda_graphs),
         "postprocess_included": wrapper.spec.postprocess_included,
         "has_nms": wrapper.spec.has_nms,
         # Compatibility aliases used by some team aggregation scripts.

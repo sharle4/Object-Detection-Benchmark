@@ -309,9 +309,162 @@ def _build_model_on_device(model: nn.Module, device: torch.device, precision: st
         model = model.half()
     return model.to(device)
 
+def _clone_static_tree(obj: Any) -> Any:
+    """Clone tensors into long-lived static CUDA buffers."""
+    if torch.is_tensor(obj):
+        return obj.detach().clone()
 
-def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> Callable[[torch.device, str], DetectionModelWrapper]:
-    def builder(device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+    if isinstance(obj, dict):
+        return {k: _clone_static_tree(v) for k, v in obj.items()}
+
+    if isinstance(obj, tuple):
+        return tuple(_clone_static_tree(v) for v in obj)
+
+    if isinstance(obj, list):
+        return [_clone_static_tree(v) for v in obj]
+
+    return obj
+
+
+def _check_same_tensor_tree(static_obj: Any, current_obj: Any, path: str = "payload") -> None:
+    """CUDA Graph replay requires the same tensor structure, shapes and dtypes."""
+    if torch.is_tensor(static_obj):
+        if not torch.is_tensor(current_obj):
+            raise RuntimeError(f"{path}: expected tensor, got {type(current_obj)}")
+        if static_obj.shape != current_obj.shape:
+            raise RuntimeError(
+                f"{path}: CUDA Graph input shape changed from "
+                f"{tuple(static_obj.shape)} to {tuple(current_obj.shape)}. "
+                "Use fixed-size inputs or disable --cuda-graphs."
+            )
+        if static_obj.dtype != current_obj.dtype:
+            raise RuntimeError(
+                f"{path}: CUDA Graph input dtype changed from "
+                f"{static_obj.dtype} to {current_obj.dtype}."
+            )
+        if static_obj.device != current_obj.device:
+            raise RuntimeError(
+                f"{path}: CUDA Graph input device changed from "
+                f"{static_obj.device} to {current_obj.device}."
+            )
+        return
+
+    if isinstance(static_obj, dict):
+        if not isinstance(current_obj, dict):
+            raise RuntimeError(f"{path}: expected dict, got {type(current_obj)}")
+        if set(static_obj.keys()) != set(current_obj.keys()):
+            raise RuntimeError(f"{path}: CUDA Graph input keys changed.")
+        for key in static_obj:
+            _check_same_tensor_tree(static_obj[key], current_obj[key], f"{path}.{key}")
+        return
+
+    if isinstance(static_obj, tuple):
+        if not isinstance(current_obj, tuple) or len(static_obj) != len(current_obj):
+            raise RuntimeError(f"{path}: CUDA Graph tuple structure changed.")
+        for i, (a, b) in enumerate(zip(static_obj, current_obj)):
+            _check_same_tensor_tree(a, b, f"{path}[{i}]")
+        return
+
+    if isinstance(static_obj, list):
+        if not isinstance(current_obj, list) or len(static_obj) != len(current_obj):
+            raise RuntimeError(f"{path}: CUDA Graph list structure changed.")
+        for i, (a, b) in enumerate(zip(static_obj, current_obj)):
+            _check_same_tensor_tree(a, b, f"{path}[{i}]")
+        return
+
+
+def _copy_into_static_tree(static_obj: Any, current_obj: Any) -> None:
+    """Copy current input tensors into the static buffers used by the graph."""
+    if torch.is_tensor(static_obj):
+        static_obj.copy_(current_obj, non_blocking=True)
+        return
+
+    if isinstance(static_obj, dict):
+        for key in static_obj:
+            _copy_into_static_tree(static_obj[key], current_obj[key])
+        return
+
+    if isinstance(static_obj, tuple):
+        for a, b in zip(static_obj, current_obj):
+            _copy_into_static_tree(a, b)
+        return
+
+    if isinstance(static_obj, list):
+        for a, b in zip(static_obj, current_obj):
+            _copy_into_static_tree(a, b)
+        return
+
+
+class _CudaGraphForwardRunner:
+    """Capture and replay RT-DETR forward pass.
+
+    Only the model forward is captured. PreProcess and PostProcess stay outside
+    the graph because they include Python-side logic and dynamic objects.
+    """
+
+    def __init__(
+        self,
+        model: nn.Module,
+        device: torch.device,
+        precision: str,
+        enabled: bool,
+        capture_warmup_iters: int = 3,
+    ) -> None:
+        self.model = model
+        self.device = device
+        self.precision = precision
+        self.enabled = bool(enabled and device.type == "cuda")
+        self.capture_warmup_iters = capture_warmup_iters
+
+        self.graph: Optional[torch.cuda.CUDAGraph] = None
+        self.static_payload: Any = None
+        self.static_outputs: Any = None
+
+    def _forward(self, payload: Any) -> Any:
+        with _autocast_context(self.device, self.precision):
+            return self.model(**payload)
+
+    def _capture(self, payload: Any) -> None:
+        self.static_payload = _clone_static_tree(payload)
+
+        # Warm up on a side stream before capture. This avoids including one-time
+        # setup costs in the captured graph.
+        warmup_stream = torch.cuda.Stream()
+        warmup_stream.wait_stream(torch.cuda.current_stream(self.device))
+
+        with torch.cuda.stream(warmup_stream):
+            for _ in range(self.capture_warmup_iters):
+                self.static_outputs = self._forward(self.static_payload)
+
+        torch.cuda.current_stream(self.device).wait_stream(warmup_stream)
+        torch.cuda.synchronize(self.device)
+
+        self.graph = torch.cuda.CUDAGraph()
+
+        with torch.cuda.graph(self.graph):
+            self.static_outputs = self._forward(self.static_payload)
+
+        torch.cuda.synchronize(self.device)
+        print("[cuda-graphs] Captured RT-DETR forward graph.")
+
+    def __call__(self, payload: Any) -> Any:
+        if not self.enabled:
+            return self._forward(payload)
+
+        if self.graph is None:
+            self._capture(payload)
+
+        _check_same_tensor_tree(self.static_payload, payload)
+        _copy_into_static_tree(self.static_payload, payload)
+
+        assert self.graph is not None
+        self.graph.replay()
+
+        return self.static_outputs
+
+
+def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> Callable[[torch.device, str, bool], DetectionModelWrapper]:
+    def builder(device: torch.device, precision: str = "fp32", cuda_graphs: bool = False) -> DetectionModelWrapper:
         try:
             from transformers import RTDetrForObjectDetection, RTDetrImageProcessor
         except Exception as exc:
@@ -322,6 +475,12 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
         processor = RTDetrImageProcessor.from_pretrained(model_id)
         model = RTDetrForObjectDetection.from_pretrained(model_id)
         model = _build_model_on_device(model, device, precision=precision)
+        graph_forward = _CudaGraphForwardRunner(
+            model=model,
+            device=device,
+            precision=precision,
+            enabled=cuda_graphs,
+        )
         spec = ModelSpec(
             name=display_name,
             short_name=short_name,
@@ -351,7 +510,8 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
             with record_function("Forward"):
                 with _autocast_context(device, precision):
                     if precision == "amp_fp16":
-                        outputs = model(**prepared.payload)
+                        outputs = graph_forward(prepared.payload)
+
 
             if precision == "amp_fp16":
                 outputs = _cast_rtdetr_outputs_to_fp32(outputs)
@@ -421,7 +581,7 @@ class _DummyTinyDetector(nn.Module):
         return {"logits": logits}
 
 
-def build_dummy_tiny(device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+def build_dummy_tiny(device: torch.device, precision: str = "fp32", cuda_graphs: bool = False) -> DetectionModelWrapper:
     model = _build_model_on_device(_DummyTinyDetector(), device, precision=precision)
     spec = ModelSpec(
         name="Dummy Tiny Detector (dry-run only)",
@@ -464,7 +624,7 @@ def build_dummy_tiny(device: torch.device, precision: str = "fp32") -> Detection
 
 HF_RTDETR_MODELS: List[str] = ["rtdetr_hf_r18", "rtdetr_hf_r50", "rtdetr_hf_r101"]
 
-MODEL_REGISTRY: Dict[str, Callable[[torch.device, str], DetectionModelWrapper]] = {
+MODEL_REGISTRY: Dict[str, Callable[[torch.device, str, bool], DetectionModelWrapper]] = {
     "rtdetr_hf_r18": _make_rtdetr_builder("PekingU/rtdetr_r18vd", "rtdetr_hf_r18", "RT-DETR (HF, R18)"),
     "rtdetr_hf_r50": _make_rtdetr_builder("PekingU/rtdetr_r50vd", "rtdetr_hf_r50", "RT-DETR (HF, R50)"),
     "rtdetr_hf_r101": _make_rtdetr_builder("PekingU/rtdetr_r101vd", "rtdetr_hf_r101", "RT-DETR (HF, R101)"),
@@ -501,7 +661,7 @@ def resolve_model_list(models_arg: str, allow_internal: bool = False) -> List[st
     return names
 
 
-def build_model(name: str, device: torch.device, precision: str = "fp32") -> DetectionModelWrapper:
+def build_model(name: str, device: torch.device, precision: str = "fp32", cuda_graphs: bool = False) -> DetectionModelWrapper:
     if name not in MODEL_REGISTRY:
         raise ValueError(f"Unknown model {name}. Valid: {get_all_model_names(include_internal=True)}")
-    return MODEL_REGISTRY[name](device, precision)
+    return MODEL_REGISTRY[name](device, precision, cuda_graphs)
