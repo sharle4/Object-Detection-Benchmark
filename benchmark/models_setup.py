@@ -351,14 +351,7 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
             with record_function("Forward"):
                 with _autocast_context(device, precision):
                     if precision == "amp_fp16":
-                        print(
-                            "[AMP DEBUG]",
-                            "autocast_enabled=",
-                            torch.is_autocast_enabled("cuda"),
-                            "autocast_dtype=",
-                            torch.get_autocast_dtype("cuda"),
-                        )
-                    outputs = model(**prepared.payload)
+                        outputs = model(**prepared.payload)
 
             if precision == "amp_fp16":
                 outputs = _cast_rtdetr_outputs_to_fp32(outputs)
