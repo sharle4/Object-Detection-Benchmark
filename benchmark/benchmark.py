@@ -66,7 +66,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=1, help="Must remain 1 for protocol compliance")
     parser.add_argument("--warmup-iters", type=int, default=50)
     parser.add_argument("--bench-iters", type=int, default=1000)
-    parser.add_argument("--precision", choices=["fp32", "fp16"], default="fp32")
     parser.add_argument("--device", default="cuda", help="cuda or cpu. Protocol runs require cuda/T4.")
     parser.add_argument("--profile-wait-steps", type=int, default=1)
     parser.add_argument("--profile-warmup-steps", type=int, default=5)
