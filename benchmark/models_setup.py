@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Type
+from contextlib import nullcontext
 
 import torch
 import torch.nn as nn
@@ -276,6 +277,32 @@ def inject_backbone_op_hooks(
     return handles, list(labels_seen.keys())
 
 
+def _is_amp_fp16(precision: str) -> bool:
+    return precision == "amp_fp16"
+
+
+def _autocast_context(device: torch.device, precision: str):
+    if device.type == "cuda" and _is_amp_fp16(precision):
+        return torch.amp.autocast("cuda", dtype=torch.float16)
+    return nullcontext()
+
+
+def _cast_rtdetr_outputs_to_fp32(outputs: Any) -> Any:
+    """Keep post-processing numerically stable after AMP forward.
+
+    AMP accelerates the model forward, but for COCO mAP and box decoding it is
+    safer to convert logits and boxes back to FP32 before Hugging Face
+    post_process_object_detection.
+    """
+    for attr in ("logits", "pred_logits", "pred_boxes"):
+        value = getattr(outputs, attr, None)
+        if torch.is_tensor(value) and value.dtype in (torch.float16, torch.bfloat16):
+            try:
+                setattr(outputs, attr, value.float())
+            except Exception:
+                pass
+    return outputs
+
 def _build_model_on_device(model: nn.Module, device: torch.device, precision: str = "fp32") -> nn.Module:
     model.eval()
     if precision == "fp16":
@@ -322,7 +349,20 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
 
         def run(prepared: PreparedInputs) -> Any:
             with record_function("Forward"):
-                outputs = model(**prepared.payload)
+                with _autocast_context(device, precision):
+                    if precision == "amp_fp16":
+                        print(
+                            "[AMP DEBUG]",
+                            "autocast_enabled=",
+                            torch.is_autocast_enabled("cuda"),
+                            "autocast_dtype=",
+                            torch.get_autocast_dtype("cuda"),
+                        )
+                    outputs = model(**prepared.payload)
+
+            if precision == "amp_fp16":
+                outputs = _cast_rtdetr_outputs_to_fp32(outputs)
+
             with record_function("PostProcess"):
                 target_sizes = torch.tensor([prepared.target_size_hw], device=device)
                 return processor.post_process_object_detection(

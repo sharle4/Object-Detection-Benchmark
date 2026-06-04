@@ -79,6 +79,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true", help="CPU-only smoke test; not final protocol compliant")
     parser.add_argument("--no-zip", action="store_true")
     parser.add_argument("--zip-name", default="dsai_p6_hf_only_results.zip")
+    parser.add_argument("--precision", type=str, default="fp32", choices=["fp32", "amp_fp16"], help=(
+        "Inference precision. "
+        "fp32 = baseline PyTorch eager FP32. "
+        "amp_fp16 = PyTorch AMP autocast with float16 on CUDA."
+    ))
     return parser.parse_args()
 
 
@@ -392,7 +397,6 @@ def run_one_model(
         generate_model_charts(str(model_dir), wrapper.short_name)
     wrapper.cleanup()
     return model_dir
-
 
 def main() -> None:
     args = parse_args()
