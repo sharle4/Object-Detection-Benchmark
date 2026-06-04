@@ -1,0 +1,152 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+\title{\textbf{Hardware-Aware Profiling of Object Detection Models: From Macro-Architecture to Micro-Operators}}
+\author{Performance Analysis Report}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Problem Statement and Experimental Protocol}
+
+The primary objective of this study is to meticulously measure and analyze the inference performance of object detection models. Unlike traditional evaluations that focus solely on the Mean Average Precision (mAP), this work emphasizes hardware-aware metrics: inference speed (latency), operator-level computational costs, and the identification of CPU/GPU bottlenecks. We specifically focus on \textbf{batch size 1} inference, which is the standard constraint for real-time edge applications, using full precision (FP32).
+
+To ensure the scientific validity of our measurements and avoid common methodological biases, we enforce a strict experimental protocol:
+\begin{itemize}
+    \item \textbf{Strict Separation of Latency and mAP}: Measuring latency while simultaneously computing mAP introduces the \textit{D2H Sync Pollution}. Transferring bounding boxes from VRAM to RAM (Device-to-Host) causes implicit CUDA synchronizations and PCIe bottlenecks. Thus, Phase 2a isolates pure GPU latency using asynchronous \texttt{torch.cuda.Event}, while Phase 2b evaluates mAP via \texttt{pycocotools} independently.
+    \item \textbf{Determinism}: For two-stage models, inference time is highly data-dependent (image complexity dictates the number of RPN proposals). We fix global seeds and enable \texttt{cudnn.deterministic = True} to guarantee reproducible compute loads across runs.
+    \item \textbf{NVTX Markers over Python Hooks}: To prevent \textit{Kernel Launch Overhead} and GPU starvation caused by deep Python hooks, we inject zero-overhead NVTX markers directly into the CUDA execution stream.
+\end{itemize}
+
+\section{Brief Overview of Model Families}
+
+This study analyzes three prominent models from the R-CNN family. 
+
+\subsection{Faster R-CNN}
+\begin{itemize}
+    \item \textbf{Release Date}: 2015
+    \item \textbf{Initial Goal}: Achieve near real-time, highly accurate object detection by eliminating the slow Selective Search algorithm.
+    \item \textbf{Promise}: State-of-the-Art (SOTA) accuracy at the time, though not strictly real-time by modern standards (e.g., YOLO).
+    \item \textbf{Main Innovation}: The Region Proposal Network (RPN), allowing the network to learn proposal generation end-to-end, sharing convolutional features with the detection head.
+    \item \textbf{Architecture Type}: Two-stage CNN (Backbone $\rightarrow$ RPN $\rightarrow$ RoI Pooling/Align $\rightarrow$ Detection Head).
+\end{itemize}
+
+\subsection{Mask R-CNN}
+\begin{itemize}
+    \item \textbf{Release Date}: 2017
+    \item \textbf{Initial Goal}: Extend Faster R-CNN to perform pixel-level instance segmentation.
+    \item \textbf{Promise}: SOTA performance for instance segmentation; conceptually simple and flexible, though computationally heavier.
+    \item \textbf{Main Innovation}: The introduction of \textbf{RoIAlign} to fix the spatial quantization errors of RoIPool, enabling precise pixel-to-pixel alignment for the mask branch.
+    \item \textbf{Architecture Type}: Two-stage CNN with an additional Fully Convolutional Network (FCN) branch for mask prediction.
+\end{itemize}
+
+\subsection{Faster R-CNN V2}
+\begin{itemize}
+    \item \textbf{Release Date}: ~2021 (TorchVision update)
+    \item \textbf{Initial Goal}: Modernize the Faster R-CNN baseline with improved training recipes, FPN (Feature Pyramid Network), and better architectural defaults to boost accuracy.
+    \item \textbf{Promise}: Enhanced mAP compared to V1, at the cost of a slightly heavier computational footprint.
+    \item \textbf{Architecture Type}: Two-stage CNN heavily relying on FPN for multi-scale feature extraction.
+\end{itemize}
+
+\section{Definition of Elementary Bricks and Operators}
+
+To truly understand performance, we must decompose the macro-modules (Backbone, RoI Heads) into their fundamental mathematical operators.
+
+\subsection{Convolutions (2D, 1x1, 3x3)}
+\begin{itemize}
+    \item \textbf{Math}: $y = W \ast x + b$.
+    \item \textbf{Role}: The core feature extractors in the Backbone and FPN. 1x1 convolutions act as channel-wise linear projections to reduce/expand dimensionality.
+    \item \textbf{Cost \& Acceleration}: Highly \textit{Compute-Bound}. Easily accelerated on GPUs using highly optimized algorithms like Winograd (for 3x3) or implicit GEMM (General Matrix Multiply).
+\end{itemize}
+
+\subsection{Batch Normalization (BatchNorm)}
+\begin{itemize}
+    \item \textbf{Math}: $y = \gamma \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta$
+    \item \textbf{Role}: Stabilizes training by normalizing activations.
+    \item \textbf{Cost \& Acceleration}: \textit{Memory-Bound}. During inference, $\mu$ and $\sigma$ are fixed. Consequently, BatchNorm is easily accelerated by mathematically folding/fusing it into the weights and biases of the preceding Convolution layer, reducing its runtime cost to zero.
+\end{itemize}
+
+\subsection{Activations (ReLU)}
+\begin{itemize}
+    \item \textbf{Math}: $y = \max(0, x)$
+    \item \textbf{Role}: Introduces non-linearity.
+    \item \textbf{Cost \& Acceleration}: \textit{Memory-Bound}. Reading and writing to VRAM for a simple $\max$ operation is bandwidth-intensive. It is easily accelerated via Kernel Fusion (e.g., fusing Conv + Add + ReLU into a single CUDA kernel).
+\end{itemize}
+
+\subsection{RoIAlign}
+\begin{itemize}
+    \item \textbf{Math}: Uses bilinear interpolation to compute the exact values of the input features at four regularly sampled locations in each RoI bin, then aggregates them (usually by max or average).
+    \item \textbf{Role}: Extracts fixed-size feature maps (e.g., 7x7) from varying-sized region proposals without spatial misalignment.
+    \item \textbf{Cost \& Acceleration}: \textit{Memory-Bound} and complex. The irregular memory access patterns makes it harder to accelerate than dense convolutions.
+\end{itemize}
+
+\subsection{Non-Maximum Suppression (NMS)}
+\begin{itemize}
+    \item \textbf{Role}: Post-processing step to filter out highly overlapping bounding boxes predicting the same object.
+    \item \textbf{Cost \& Acceleration}: Historically a CPU bottleneck due to its sequential nature, but modern implementations use batched GPU kernels. It remains a synchronization point and can cause kernel launch overhead.
+\end{itemize}
+
+\section{Profiling Results by Model Family}
+
+Based on the macro and micro profiling outputs from Nsight Systems and PyTorch Profiler:
+
+\subsection{Faster R-CNN ResNet50}
+The model achieves a P50 latency of \textbf{48.50 ms} and an mAP of \textbf{0.1305}. 
+\begin{itemize}
+    \item \textbf{Macro Bottleneck}: The Backbone accounts for $\sim 53.9\%$ of the total CUDA time.
+    \item \textbf{Micro Mapping}: The cost is heavily dominated by \texttt{cudnn\_convolution} (Winograd and SGEMM kernels represent over 50\% of the total execution time). The network is strictly Compute-Bound in this phase.
+\end{itemize}
+
+\subsection{Faster R-CNN ResNet50 V2}
+The modernized version achieves a higher mAP of \textbf{0.1742} but at a significant latency cost: P50 latency jumps to \textbf{89.19 ms}.
+\begin{itemize}
+    \item \textbf{Macro Bottleneck}: The bottleneck shifts drastically. The \texttt{RoI\_Heads} module now consumes $\sim 54.7\%$ of the CUDA time.
+    \item \textbf{Micro Mapping}: The addition of FPN and heavier fully connected layers in the head increases the reliance on memory-bound operations. Element-wise operations (clamps, adds) and memory copies become more prevalent, diluting the arithmetic intensity.
+\end{itemize}
+
+\subsection{Mask R-CNN ResNet50}
+The segmentation model achieves a P50 latency of \textbf{68.87 ms} with an mAP of \textbf{0.1336}.
+\begin{itemize}
+    \item \textbf{Macro Bottleneck}: \texttt{RoI\_Heads} takes $\sim 49.1\%$ of the CUDA time.
+    \item \textbf{Micro Mapping}: The profiling reveals that \texttt{roi\_align\_forward\_kernel} consumes \textbf{4.3\%} of the total GPU time independently, which is remarkably high for a single operator. Furthermore, BatchNorm inference (\texttt{bn\_fw\_inf}) takes \textbf{3.0\%}, and NMS takes \textbf{0.3\%}.
+\end{itemize}
+
+\section{Comparison Between Models}
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Metric} & \textbf{Faster R-CNN R50} & \textbf{Faster R-CNN R50 V2} & \textbf{Mask R-CNN R50} \\ \midrule
+\textbf{mAP} & 0.1305 & 0.1742 & 0.1336 \\
+\textbf{Latency P50 (ms)} & 48.50 & 89.19 & 68.87 \\
+\textbf{Latency P99 (ms)} & 66.37 & 104.25 & 151.20 \\
+\textbf{Primary Bottleneck} & Backbone (53.9\%) & RoI Heads (54.7\%) & RoI Heads (49.1\%) \\ \bottomrule
+\end{tabular}
+\caption{Global Performance Comparison}
+\end{table}
+
+The comparison highlights a critical trade-off: architectural improvements (like V2's FPN) yield better mAP but severely impact latency. The operator-level analysis proves that the slow-down is not just "more convolutions". In two-stage detectors like V2 and Mask R-CNN, the \texttt{RoI\_Heads} heavily rely on memory-bound operations (RoIAlign, element-wise activations, and fully-connected layers). Over 25\% of the operations logged in the Nsys reports are memory-bound kernels, creating a ceiling on how much raw TFLOPS can help.
+
+\section{Transition Towards Optimization}
+
+Understanding the elementary bricks dictates the optimization strategy for these families:
+
+\begin{enumerate}
+    \item \textbf{Conv-BN Fusion}: Since BatchNorm consumes $\sim 3.0\%$ of the GPU time and is purely memory-bound, fusing the $\gamma, \sigma, \mu, \beta$ parameters into the preceding convolution weights offline will yield a direct 3\% speedup with zero accuracy loss.
+    \item \textbf{Kernel Fusion (TensorRT / ONNX Runtime)}: Element-wise operations (Add, ReLU, Clamp) account for over 10\% of the time. Using graph compilers like TensorRT will fuse these operations (e.g., Conv+Bias+ReLU) into single kernels, drastically reducing VRAM read/writes.
+    \item \textbf{Mixed Precision (FP16 / INT8)}: The dominant SGEMM and Winograd convolution kernels are highly compute-bound. Moving from FP32 to FP16 will unlock the GPU's Tensor Cores, potentially halving the Backbone latency.
+    \item \textbf{CUDA Graphs}: The Nsys report shows thousands of tiny kernel launches (e.g., vectorized element-wise kernels taking only a few microseconds each). Capturing the execution graph via CUDA Graphs will eliminate the CPU-side Kernel Launch Overhead, ensuring the GPU is constantly fed with instructions.
+\end{enumerate}
+
+\end{document}
