@@ -509,7 +509,8 @@ def _make_rtdetr_builder(model_id: str, short_name: str, display_name: str) -> C
         def run(prepared: PreparedInputs) -> Any:
             with record_function("Forward"):
                 with _autocast_context(device, precision):
-                    outputs = graph_forward(prepared.payload)
+                    if precision == "amp_fp16":
+                        outputs = graph_forward(prepared.payload)
 
 
             if precision == "amp_fp16":
