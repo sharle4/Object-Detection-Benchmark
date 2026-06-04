@@ -1,2 +1,4 @@
 __pycache__/
-outputs/tensorboard/*
+outputs/
+outputs_micro/
+outputs_macro/

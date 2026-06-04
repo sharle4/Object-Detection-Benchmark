@@ -40,7 +40,7 @@ Pour l'analyse logicielle (Top 5 des opérations), nous conjuguons cela avec `to
 
 ## 3. Analyse des Goulots d'Étranglement (Nsight Systems)
 
-L'export du profil `nsys_report.nsys-rep` généré par `run_colab.sh` est la pierre angulaire de l'analyse bas niveau. 
+L'export du profil `nsys_report.nsys-rep` généré par `run_colab.sh` est notre source de données principale pour l'analyse des goulots d'étranglement. 
 
 ### Compute-Bound vs Memory-Bound
 L'interface de Nsight Systems permet d'isoler les Kernels. Un kernel est généralement limité par l'un de ces deux facteurs :

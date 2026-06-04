@@ -6,8 +6,8 @@
 
 set -e
 
-INPUT_FILE="outputs/nsys_report.nsys-rep"
-OUTPUT_SQLITE="outputs/nsys_report.sqlite"
+INPUT_FILE="../outputs_micro/nsys_report.nsys-rep"
+OUTPUT_SQLITE="../outputs_micro/nsys_report.sqlite"
 
 if [ ! -f "$INPUT_FILE" ]; then
     echo "Erreur : Le fichier $INPUT_FILE n'existe pas."
@@ -32,7 +32,7 @@ echo "=========================================================="
 nsys stats --report cuda_gpu_kern_sum,cuda_gpu_mem_time_sum \
            --format csv \
            --force-overwrite true \
-           --output outputs/nsys_stats \
+           --output ../outputs_micro/nsys_stats \
            "$INPUT_FILE"
 
 echo "-> Fichiers CSV générés dans outputs/nsys_stats_*.csv"
