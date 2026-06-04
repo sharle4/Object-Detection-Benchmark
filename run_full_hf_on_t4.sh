@@ -11,5 +11,6 @@ python -m benchmark.benchmark \
   --batch-size 1 \
   --warmup-iters 50 \
   --bench-iters 1000 \
-  --map-max-images 2000
+  --map-max-images 2000 \
+
 python -m benchmark.validate_protocol --outputs ./outputs --owner P6 --strict --models rtdetr_hf_r18,rtdetr_hf_r50,rtdetr_hf_r101

@@ -103,25 +103,8 @@ NCU_BENCH_CMD=(
     --no-zip
 )
 
-PYSPY_CMD=(
-    python -m benchmark.benchmark
-    --models "${MODEL_GROUP}"
-    --coco-images-dir "${COCO_IMAGES_DIR}"
-    --ann-file "${ANN_FILE}"
-    --subset-size "${SUBSET_SIZE}"
-    --subset-seed "${SUBSET_SEED}"
-    --batch-size "${BATCH_SIZE}"
-    --warmup-iters "${WARMUP_ITERS}"
-    --bench-iters 100
-    --map-max-images 20
-    --output-dir "${OUTPUT_DIR}"
-    --skip-profiler
-    --skip-viz
-    --no-zip
-)
-
 echo ""
-echo "[1/3] Running Nsight Systems (nsys)..."
+echo "[1/2] Running Nsight Systems (nsys)..."
 echo "       Full protocol command, wrapped with system timeline capture."
 echo ""
 
@@ -143,7 +126,7 @@ else
 fi
 
 echo ""
-echo "[2/3] Running Nsight Compute (ncu)..."
+echo "[2/2] Running Nsight Compute (ncu)..."
 echo "       Same protocol inputs, but only 5 timed iterations because ncu is slow."
 echo ""
 
@@ -162,25 +145,6 @@ if command -v ncu &> /dev/null; then
 else
     echo "  WARNING: ncu not found. Skipping."
     echo "  Run 'bash setup_colab.sh' to install."
-fi
-
-echo ""
-echo "[3/3] Running py-spy (Python CPU profiler)..."
-echo "       Same protocol inputs, Python-side profiling only."
-echo ""
-
-if command -v py-spy &> /dev/null; then
-    py-spy record \
-        --output "${NVIDIA_PROFILE_DIR}/pyspy_flamegraph.svg" \
-        --format speedscope \
-        --subprocesses \
-        -- "${PYSPY_CMD[@]}"
-
-    echo ""
-    echo "  Flamegraph saved to: ${NVIDIA_PROFILE_DIR}/pyspy_flamegraph.svg"
-else
-    echo "  WARNING: py-spy not found. Skipping."
-    echo "  Install with: pip install py-spy"
 fi
 
 echo ""
