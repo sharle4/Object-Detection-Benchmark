@@ -122,7 +122,7 @@ def run_map_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: to
     print(f"[mAP] Résultat mAP: {map_score:.4f}")
     return float(map_score)
 
-def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, exec_context: Any, num_images: int = 100, output_dir: str = "outputs") -> Dict[str, float]:
+def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, exec_context: Any, num_images: int = 100, output_dir: str = "outputs", skip_cuda_profiler: bool = False) -> Dict[str, float]:
     """
     Phase 3 : Macro-Profiling avec torch.profiler.
     Analyse les temps des sous-modules et extrait le Top 5 des opérations.
@@ -133,11 +133,12 @@ def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: 
     tensorboard_trace_dir = os.path.join(output_dir, "tensorboard")
     os.makedirs(tensorboard_trace_dir, exist_ok=True)
 
+    activities = [torch.profiler.ProfilerActivity.CPU]
+    if not skip_cuda_profiler:
+        activities.append(torch.profiler.ProfilerActivity.CUDA)
+
     with torch.profiler.profile(
-        activities=[
-            torch.profiler.ProfilerActivity.CPU,
-            torch.profiler.ProfilerActivity.CUDA,
-        ],
+        activities=activities,
         record_shapes=True,
         profile_memory=False,
         with_stack=False,
@@ -167,7 +168,8 @@ def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: 
     }
     
     print("\n[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---")
-    print(key_averages.table(sort_by="cuda_time_total", row_limit=5))
+    sort_by = "cpu_time_total" if skip_cuda_profiler else "cuda_time_total"
+    print(key_averages.table(sort_by=sort_by, row_limit=5))
     
     for evt in key_averages:
         name = evt.key

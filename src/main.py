@@ -192,7 +192,7 @@ def run_pipeline(model_name: str, args):
     
     # 4. Macro-Profiling
     print("\n[Phase 4] Macro-Profiling (torch.profiler)")
-    macro_ms = run_macro_profiling(model, dataloader, device, exec_context, num_images=num_imgs_macro, output_dir=args.output_dir)
+    macro_ms = run_macro_profiling(model, dataloader, device, exec_context, num_images=num_imgs_macro, output_dir=args.output_dir, skip_cuda_profiler=args.nsys_internal)
     
     # 5. Export JSON & Visualisation
     print("\n[Phase 5] Export des résultats")
