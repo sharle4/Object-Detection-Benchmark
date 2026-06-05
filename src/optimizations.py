@@ -50,18 +50,68 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
         return model, exec_context
 
     elif opt_name == "tensorrt":
-        print("[Opt] Compilation avec Torch-TensorRT (FP16)...")
+        print("[Opt] Compilation TensorRT via ONNX Runtime (TensorrtExecutionProvider)...")
         try:
-            import torch_tensorrt
-            print("[Opt] /!\\ L'export direct TorchVision -> TensorRT est complexe à cause du control flow dynamique (NMS, RoIAlign).")
-            # Tentative de compilation basique pour du shape statique
-            # model = torch_tensorrt.compile(model, 
-            #     inputs=[torch_tensorrt.Input((1, 3, 640, 640), dtype=torch.float32)],
-            #     enabled_precisions={torch.float16}
-            # )
-            print("[Opt] Placeholder: nécessitera de modifier l'export du graphe RCNN pour Colab.")
+            import onnxruntime as ort
         except ImportError:
-            print("[Opt] ERREUR : torch-tensorrt non installé. Utilisez --opt none ou installez-le via pip.")
+            raise ImportError("[Opt] ERREUR : onnxruntime-gpu n'est pas installé.")
+        
+        print("[Opt] Export du modèle vers ONNX (cela peut prendre du temps)...")
+        dummy_input = torch.randn(1, 3, 640, 640, device=device)
+        onnx_path = "temp_model.onnx"
+        
+        # L'export des RCNN nécessite l'opset 11 ou plus
+        torch.onnx.export(
+            model, 
+            [dummy_input], 
+            onnx_path, 
+            opset_version=11,
+            do_constant_folding=True,
+            input_names=['input'],
+            output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
+            dynamic_axes={'input': {0: 'batch_size', 2: 'height', 3: 'width'},
+                          'boxes': {0: 'num_dets'},
+                          'labels': {0: 'num_dets'},
+                          'scores': {0: 'num_dets'}}
+        )
+        print("[Opt] Export ONNX terminé. Chargement dans ONNX Runtime avec TensorRT...")
+        
+        class ONNXWrapper(nn.Module):
+            def __init__(self, onnx_file, device):
+                super().__init__()
+                self.device = device
+                providers = [
+                    ('TensorrtExecutionProvider', {
+                        'device_id': 0,
+                        'trt_fp16_enable': True,
+                        'trt_engine_cache_enable': True,
+                        'trt_engine_cache_path': './trt_cache'
+                    }),
+                    'CUDAExecutionProvider',
+                    'CPUExecutionProvider'
+                ]
+                self.session = ort.InferenceSession(onnx_file, providers=providers)
+                self.input_name = self.session.get_inputs()[0].name
+
+            def forward(self, images):
+                # Les images sont List[Tensor], on les stack pour ONNX
+                # Attention: support batch size 1 ici pour faire simple
+                x = images[0].unsqueeze(0).cpu().numpy()
+                ort_outs = self.session.run(None, {self.input_name: x})
+                
+                # Reconstruction du dictionnaire PyTorch attendu
+                boxes = torch.tensor(ort_outs[0]).to(self.device)
+                labels = torch.tensor(ort_outs[1]).to(self.device)
+                scores = torch.tensor(ort_outs[2]).to(self.device)
+                
+                res = {'boxes': boxes, 'labels': labels, 'scores': scores}
+                if len(ort_outs) > 3:
+                    res['masks'] = torch.tensor(ort_outs[3]).to(self.device)
+                    
+                return [res]
+
+        # On remplace le modèle original par le wrapper ONNX
+        model = ONNXWrapper(onnx_path, device)
         return model, exec_context
 
     elif opt_name == "amp_compile":
