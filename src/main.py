@@ -98,7 +98,8 @@ def run_nsys_conversion(report_base: str, output_dir: str, m: str, opt: str):
     print("==========================================================")
 
 def run_nsys_subprocess(m: str, args, output_dir: str):
-    report_base = os.path.join(output_dir, f"nsys_report_{m}_{args.opt}")
+    opt_suffix = "baseline" if args.opt == "none" else args.opt
+    report_base = os.path.join(output_dir, f"nsys_report_{m}_{opt_suffix}")
     cmd = [
         "nsys", "profile",
         "-t", "cuda,nvtx,osrt",
@@ -134,7 +135,7 @@ def run_nsys_subprocess(m: str, args, output_dir: str):
     print(f"[Nsys Subprocess] Exit code: {rc}")
     
     if rc == 0:
-        run_nsys_conversion(report_base, output_dir, m, args.opt)
+        run_nsys_conversion(report_base, output_dir, m, opt_suffix)
     else:
         print("[Nsys Subprocess] Profiling command failed, skipping conversion.")
 
@@ -198,7 +199,8 @@ def run_pipeline(model_name: str, args):
     hardware_name = torch.cuda.get_device_name(0) if device.type == 'cuda' else "CPU"
     
     # Ajout du suffixe d'optimisation pour différencier les résultats
-    model_opt_name = f"{model_name}_{args.opt}"
+    opt_suffix = "baseline" if args.opt == "none" else args.opt
+    model_opt_name = f"{model_name}_{opt_suffix}"
     
     json_data = format_standard_json(
         model_name=model_opt_name,
@@ -225,7 +227,7 @@ def main():
     
     for m in models_to_run:
         # Determine output_dir dynamically
-        opt_suffix = args.opt
+        opt_suffix = "baseline" if args.opt == "none" else args.opt
         if args.mock:
             output_dir = f"outputs_mock_{m}_{opt_suffix}"
             log_name = f"logs_mock_{m}_{opt_suffix}.log"
