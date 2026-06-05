@@ -63,7 +63,7 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
         try:
             torch.onnx.export(
                 model, 
-                [dummy_input], 
+                ([dummy_input],), 
                 onnx_path, 
                 opset_version=18,
                 do_constant_folding=True,
@@ -79,7 +79,7 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
             # Pour la compatibilité ascendante avec les anciennes versions de PyTorch ne supportant pas l'argument 'dynamo'
             torch.onnx.export(
                 model, 
-                [dummy_input], 
+                ([dummy_input],), 
                 onnx_path, 
                 opset_version=18,
                 do_constant_folding=True,
