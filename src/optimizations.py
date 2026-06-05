@@ -56,20 +56,40 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
         dummy_input = torch.randn(1, 3, 640, 640, device=device)
         onnx_path = "temp_model.onnx"
         
-        # L'export des RCNN nécessite l'opset 11 ou plus
-        torch.onnx.export(
-            model, 
-            [dummy_input], 
-            onnx_path, 
-            opset_version=11,
-            do_constant_folding=True,
-            input_names=['input'],
-            output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
-            dynamic_axes={'input': {0: 'batch_size', 2: 'height', 3: 'width'},
-                          'boxes': {0: 'num_dets'},
-                          'labels': {0: 'num_dets'},
-                          'scores': {0: 'num_dets'}}
-        )
+        # L'export des RCNN nécessite l'opset 11 ou plus (on utilise l'opset 18 ici)
+        # On force dynamo=False pour utiliser l'exporteur JIT hérité, car l'exporteur Dynamo
+        # échoue sur le flux de contrôle dynamique (NMS) des modèles R-CNN.
+        # On retire le batch size dynamique car il est fixé à 1.
+        try:
+            torch.onnx.export(
+                model, 
+                [dummy_input], 
+                onnx_path, 
+                opset_version=18,
+                do_constant_folding=True,
+                input_names=['input'],
+                output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
+                dynamic_axes={'input': {2: 'height', 3: 'width'},
+                              'boxes': {0: 'num_dets'},
+                              'labels': {0: 'num_dets'},
+                              'scores': {0: 'num_dets'}},
+                dynamo=False
+            )
+        except TypeError:
+            # Pour la compatibilité ascendante avec les anciennes versions de PyTorch ne supportant pas l'argument 'dynamo'
+            torch.onnx.export(
+                model, 
+                [dummy_input], 
+                onnx_path, 
+                opset_version=18,
+                do_constant_folding=True,
+                input_names=['input'],
+                output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
+                dynamic_axes={'input': {2: 'height', 3: 'width'},
+                              'boxes': {0: 'num_dets'},
+                              'labels': {0: 'num_dets'},
+                              'scores': {0: 'num_dets'}}
+            )
         print("[Opt] Export ONNX terminé. Chargement dans ONNX Runtime avec TensorRT...")
         
         class ONNXWrapper(nn.Module):
