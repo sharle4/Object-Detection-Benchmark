@@ -79,11 +79,16 @@ def verify(model_name: str, run_map: bool = False) -> dict:
         sp = lat_base["mean_ms"] / lat_ac["mean_ms"]
         print(f"[autocast fp16] mean={lat_ac['mean_ms']:.2f}ms p95={lat_ac['p95']:.2f}ms "
               f"fps={lat_ac['fps']:.1f}  ({sp:.3f}x)  op dtype split={split}")
-    except Exception:  # noqa: BLE001
-        import traceback; traceback.print_exc()
-        out["configs"]["autocast_fp16"] = {"error": "see traceback"}
+    except Exception as e:  # noqa: BLE001
+        msg = f"{type(e).__name__}: {e}"
+        print(f"[autocast fp16] FAILED -> {msg}")
+        out["configs"]["autocast_fp16"] = {"error": msg}
 
     # --- static half() (fresh model; half() mutates in place) ---
+    # EXPECTED to fail on DETR-family variants: model.half() casts parameters but
+    # not the fp32 tensors built at runtime (sinusoidal pos-embeddings, reference
+    # points via arange/exp), so a fp32 tensor meets a Half Linear -> dtype clash.
+    # Autocast handles this per-op; static half() does not. Recorded, not fatal.
     try:
         mh = convert_to_half(_load_model(model_name))
         xh = x.half()
@@ -92,9 +97,14 @@ def verify(model_name: str, run_map: bool = False) -> dict:
         sp = lat_base["mean_ms"] / lat_half["mean_ms"]
         print(f"[static half ] mean={lat_half['mean_ms']:.2f}ms p95={lat_half['p95']:.2f}ms "
               f"fps={lat_half['fps']:.1f}  ({sp:.3f}x)")
-    except Exception:  # noqa: BLE001
-        import traceback; traceback.print_exc()
-        out["configs"]["half_fp16"] = {"error": "see traceback"}
+    except Exception as e:  # noqa: BLE001
+        msg = f"{type(e).__name__}: {e}"
+        note = ("static half() unsupported on DETR-family: model.half() misses "
+                "runtime-created fp32 tensors (pos-embed / reference points) -> "
+                "Float/Half mismatch; use autocast.")
+        print(f"[static half ] FAILED -> {msg}")
+        print(f"               {note}")
+        out["configs"]["half_fp16"] = {"error": msg, "note": note}
 
     if run_map:
         _validate_map(model_name, out)
