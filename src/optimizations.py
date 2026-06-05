@@ -53,7 +53,7 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
             raise ImportError("[Opt] ERREUR : onnxruntime-gpu n'est pas installé.")
         
         print("[Opt] Export du modèle vers ONNX (cela peut prendre du temps)...")
-        dummy_input = torch.randn(1, 3, 640, 640, device=device)
+        dummy_input = torch.randn(3, 640, 640, device=device)
         onnx_path = "temp_model.onnx"
         
         # L'export des RCNN nécessite l'opset 11 ou plus (on utilise l'opset 18 ici)
@@ -69,7 +69,7 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
                 do_constant_folding=True,
                 input_names=['input'],
                 output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
-                dynamic_axes={'input': {2: 'height', 3: 'width'},
+                dynamic_axes={'input': {1: 'height', 2: 'width'},
                               'boxes': {0: 'num_dets'},
                               'labels': {0: 'num_dets'},
                               'scores': {0: 'num_dets'}},
@@ -85,7 +85,7 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
                 do_constant_folding=True,
                 input_names=['input'],
                 output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
-                dynamic_axes={'input': {2: 'height', 3: 'width'},
+                dynamic_axes={'input': {1: 'height', 2: 'width'},
                               'boxes': {0: 'num_dets'},
                               'labels': {0: 'num_dets'},
                               'scores': {0: 'num_dets'}}
@@ -110,9 +110,9 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
                 self.input_name = self.session.get_inputs()[0].name
 
             def forward(self, images):
-                # Les images sont List[Tensor], on les stack pour ONNX
+                # Les images sont List[Tensor] (tenseur 3D), on extrait le premier élément pour ONNX
                 # Attention: support batch size 1 ici pour faire simple
-                x = images[0].unsqueeze(0).cpu().numpy()
+                x = images[0].cpu().numpy()
                 ort_outs = self.session.run(None, {self.input_name: x})
                 
                 # Reconstruction du dictionnaire PyTorch attendu
