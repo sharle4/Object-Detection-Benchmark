@@ -226,7 +226,10 @@ def main():
     for m in models_to_run:
         # Determine output_dir dynamically
         opt_suffix = args.opt
-        if args.nsys or args.nsys_internal:
+        if args.mock:
+            output_dir = f"outputs_mock_{m}_{opt_suffix}"
+            log_name = f"logs_mock_{m}_{opt_suffix}.log"
+        elif args.nsys or args.nsys_internal:
             output_dir = f"outputs_micro_{m}_{opt_suffix}"
             log_name = f"logs_micro_{m}_{opt_suffix}.log"
         else:
