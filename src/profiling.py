@@ -5,7 +5,7 @@ from tqdm import tqdm
 import numpy as np
 import os
 
-def run_warmup(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, iters: int = 50):
+def run_warmup(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, exec_context: Any, iters: int = 50):
     """
     Phase 1 : Warmup de la GPU, des allocateurs et de cuDNN.
     """
@@ -20,11 +20,12 @@ def run_warmup(model: torch.nn.Module, dataloader: DataLoader, device: torch.dev
                 images, _ = next(iterator)
             
             images = [img.to(device) for img in images]
-            model(images)
+            with exec_context:
+                model(images)
     torch.cuda.synchronize()
     print("[Warmup] Terminé.")
 
-def run_latency_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, num_images: int) -> Tuple[float, float, float]:
+def run_latency_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, exec_context: Any, num_images: int) -> Tuple[float, float, float]:
     """
     Phase 2a : Benchmarking Brut (Latence pure).
     Aucun transfert D2H pour ne pas polluer les temps de calcul.
@@ -41,7 +42,8 @@ def run_latency_benchmark(model: torch.nn.Module, dataloader: DataLoader, device
             images = [img.to(device) for img in images]
             
             start_events[i].record()
-            model(images)
+            with exec_context:
+                model(images)
             end_events[i].record()
             
     torch.cuda.synchronize()
@@ -55,7 +57,7 @@ def run_latency_benchmark(model: torch.nn.Module, dataloader: DataLoader, device
     print(f"[Latence] P50: {p50:.2f}ms | P90: {p90:.2f}ms | P99: {p99:.2f}ms")
     return p50, p90, p99
 
-def run_map_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: torch.device) -> float:
+def run_map_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, exec_context: Any) -> float:
     """
     Phase 2b : Benchmarking Précision (mAP).
     Utilise pycocotools pour l'évaluation.
@@ -69,7 +71,8 @@ def run_map_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: to
     with torch.no_grad():
         for images, targets in tqdm(dataloader, desc="mAP Inference"):
             images = [img.to(device) for img in images]
-            predictions = model(images)
+            with exec_context:
+                predictions = model(images)
             
             # Transfert D2H pour évaluation
             for target, pred in zip(targets, predictions):
@@ -107,7 +110,6 @@ def run_map_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: to
     # Extraire l'ID original des images à partir des indices de dataset
     original_img_ids = []
     for idx in img_ids:
-        # get image_id from index in pycocotools
         original_img_ids.append(coco_gt.dataset['images'][idx]['id'])
         
     coco_eval.params.imgIds = original_img_ids
@@ -120,7 +122,7 @@ def run_map_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: to
     print(f"[mAP] Résultat mAP: {map_score:.4f}")
     return float(map_score)
 
-def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, num_images: int = 100, output_dir: str = "outputs") -> Dict[str, float]:
+def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: torch.device, exec_context: Any, num_images: int = 100, output_dir: str = "outputs") -> Dict[str, float]:
     """
     Phase 3 : Macro-Profiling avec torch.profiler.
     Analyse les temps des sous-modules et extrait le Top 5 des opérations.
@@ -150,7 +152,8 @@ def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: 
                     images, _ = next(iterator)
                 
                 images = [img.to(device) for img in images]
-                model(images)
+                with exec_context:
+                    model(images)
                 prof.step()
                 
     key_averages = prof.key_averages()
@@ -169,7 +172,7 @@ def run_macro_profiling(model: torch.nn.Module, dataloader: DataLoader, device: 
     for evt in key_averages:
         name = evt.key
         
-        # Récupération robuste du temps matériel (microsecondes) selon la version de PyTorch
+        # Récupération robuste du temps matériel
         cuda_time_us = 0.0
         for attr in ["cuda_time_total", "device_time_total"]:
             if hasattr(evt, attr):

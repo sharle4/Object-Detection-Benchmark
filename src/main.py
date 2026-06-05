@@ -5,6 +5,7 @@ import torch
 from src.utils import set_deterministic_seeds, export_json, format_standard_json, plot_macro_profiling
 from src.data import get_deterministic_dataloader
 from src.models import load_model, inject_profiling_hooks
+from src.optimizations import apply_optimizations
 from src.profiling import (
     run_warmup, 
     run_latency_benchmark, 
@@ -17,6 +18,9 @@ def parse_args():
     parser.add_argument("--model", type=str, default="faster_rcnn_r50", 
                         choices=["faster_rcnn_r50", "faster_rcnn_r50_v2", "mask_rcnn_r50", "all"],
                         help="Modèle à profiler")
+    parser.add_argument("--opt", type=str, default="none",
+                        choices=["none", "amp", "fuse_bn", "compile", "tensorrt", "amp_compile", "amp_fuse_bn"],
+                        help="Optimisation à appliquer")
     parser.add_argument("--coco-root", type=str, required=True, help="Chemin vers les images COCO val2017")
     parser.add_argument("--coco-ann", type=str, required=True, help="Chemin vers le fichier d'annotations JSON COCO")
     parser.add_argument("--output-dir", type=str, default="outputs", help="Dossier de sortie")
@@ -27,7 +31,7 @@ def parse_args():
     return parser.parse_args()
 
 def run_pipeline(model_name: str, args):
-    print(f"\n{'='*50}\n Démarrage du pipeline pour : {model_name}\n{'='*50}")
+    print(f"\n{'='*50}\n Démarrage du pipeline pour : {model_name} (Opt: {args.opt})\n{'='*50}")
     
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     if device.type != 'cuda':
@@ -41,6 +45,11 @@ def run_pipeline(model_name: str, args):
     print("\n[Phase 1] Setup & Data Loading")
     set_deterministic_seeds(42)
     model = load_model(model_name, device)
+    
+    # Application des optimisations matérielles/logicielles
+    model, exec_context = apply_optimizations(model, args.opt, device)
+    
+    # L'injection des hooks est faite après pour ne pas interférer avec des fusions de modules
     inject_profiling_hooks(model)
     
     dataloader = get_deterministic_dataloader(
@@ -53,36 +62,40 @@ def run_pipeline(model_name: str, args):
     
     # 2. Warmup
     print("\n[Phase 2] Warmup")
-    run_warmup(model, dataloader, device, iters=warmup_iters)
+    run_warmup(model, dataloader, device, exec_context, iters=warmup_iters)
     
     # 3a. Latency
     print("\n[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)")
-    p50, p90, p99 = run_latency_benchmark(model, dataloader, device, num_images=num_imgs_lat)
+    p50, p90, p99 = run_latency_benchmark(model, dataloader, device, exec_context, num_images=num_imgs_lat)
     
     # 3b. mAP
     print("\n[Phase 3b] Benchmarking mAP (pycocotools)")
-    map_score = run_map_benchmark(model, dataloader, device)
+    map_score = run_map_benchmark(model, dataloader, device, exec_context)
     
     # 4. Macro-Profiling
     print("\n[Phase 4] Macro-Profiling (torch.profiler)")
-    macro_ms = run_macro_profiling(model, dataloader, device, num_images=num_imgs_macro, output_dir=args.output_dir)
+    macro_ms = run_macro_profiling(model, dataloader, device, exec_context, num_images=num_imgs_macro, output_dir=args.output_dir)
     
     # 5. Export JSON & Visualisation
     print("\n[Phase 5] Export des résultats")
     hardware_name = torch.cuda.get_device_name(0) if device.type == 'cuda' else "CPU"
+    
+    # Ajout du suffixe d'optimisation pour différencier les résultats
+    model_opt_name = f"{model_name}_{args.opt}"
+    
     json_data = format_standard_json(
-        model_name=model_name,
+        model_name=model_opt_name,
         hardware="T4" if "T4" in hardware_name else hardware_name,
         map_score=map_score,
         p50=p50, p90=p90, p99=p99,
         macro_ms=macro_ms
     )
     
-    json_path = os.path.join(args.output_dir, f"{model_name}_results.json")
+    json_path = os.path.join(args.output_dir, f"{model_opt_name}_results.json")
     export_json(json_data, json_path)
     print(f"-> JSON exporté : {json_path}")
     
-    plot_path = os.path.join(args.output_dir, "charts", f"{model_name}_macro.png")
+    plot_path = os.path.join(args.output_dir, "charts", f"{model_opt_name}_macro.png")
     plot_macro_profiling(macro_ms, plot_path)
     print(f"-> Graphique exporté : {plot_path}")
 
