@@ -64,9 +64,10 @@ def parse_args():
     return parser.parse_args()
 
 def run_nsys_conversion(report_base: str, output_dir: str, m: str, opt: str):
-    nsys_rep_file = f"{report_base}.nsys-rep"
-    if not os.path.exists(nsys_rep_file):
-        print(f"[Conversion Error] File not found: {nsys_rep_file}")
+    filename_rep = f"nsys_report_{m}_{opt}.nsys-rep"
+    rep_file_path = os.path.join(output_dir, filename_rep)
+    if not os.path.exists(rep_file_path):
+        print(f"[Conversion Error] File not found: {rep_file_path}")
         return
 
     print("\n==========================================================")
@@ -75,25 +76,25 @@ def run_nsys_conversion(report_base: str, output_dir: str, m: str, opt: str):
     cmd_export = [
         "nsys", "export",
         "-t", "sqlite",
-        nsys_rep_file
+        filename_rep
     ]
-    print(f"Running: {' '.join(cmd_export)}")
-    subprocess.run(cmd_export, check=False)
+    print(f"Running: {' '.join(cmd_export)} (in {output_dir})")
+    subprocess.run(cmd_export, cwd=output_dir, check=False)
     
     print("\n==========================================================")
     print(" 2. Génération des rapports statistiques (CSV)...")
     print("==========================================================")
-    stats_output_base = os.path.join(output_dir, f"nsys_stats_{m}_{opt}")
+    stats_output_base = f"nsys_stats_{m}_{opt}"
     cmd_stats = [
         "nsys", "stats",
         "--report", "cuda_gpu_kern_sum,cuda_gpu_mem_time_sum",
         "--format", "csv",
         "--force-overwrite", "true",
         "--output", stats_output_base,
-        nsys_rep_file
+        filename_rep
     ]
-    print(f"Running: {' '.join(cmd_stats)}")
-    subprocess.run(cmd_stats, check=False)
+    print(f"Running: {' '.join(cmd_stats)} (in {output_dir})")
+    subprocess.run(cmd_stats, cwd=output_dir, check=False)
     print(f"-> Fichiers SQLite et CSV générés dans {output_dir}")
     print("==========================================================")
 
