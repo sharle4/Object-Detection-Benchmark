@@ -27,6 +27,7 @@ def parse_args():
     parser.add_argument("--num-images", type=int, default=2000, help="Nombre d'images pour le subset")
     parser.add_argument("--warmup", type=int, default=50, help="Nombre d'itérations de warmup")
     parser.add_argument("--mock", action="store_true", help="Run with 5 images pour test rapide")
+    parser.add_argument("--nsys", action="store_true", help="Run with parameters optimized for Nsys profiling (Warmup: 10, Images: 15)")
     
     return parser.parse_args()
 
@@ -37,9 +38,18 @@ def run_pipeline(model_name: str, args):
     if device.type != 'cuda':
         print("ATTENTION: CUDA non détecté. Le profiling matériel sera invalide.")
     
-    num_imgs_lat = 5 if args.mock else args.num_images
-    num_imgs_macro = 2 if args.mock else 100
-    warmup_iters = 2 if args.mock else args.warmup
+    if args.mock:
+        num_imgs_lat = 5
+        num_imgs_macro = 2
+        warmup_iters = 2
+    elif args.nsys:
+        num_imgs_lat = 15
+        num_imgs_macro = 15
+        warmup_iters = 10
+    else:
+        num_imgs_lat = args.num_images
+        num_imgs_macro = 100
+        warmup_iters = args.warmup
     
     # 1. Setup & Data
     print("\n[Phase 1] Setup & Data Loading")

@@ -61,7 +61,7 @@ Pour une analyse descendante (Hardware) et identifier la répartition des charge
     -t cuda,nvtx,osrt \
     -o /content/nsys_report \
     --force-overwrite true \
-    python -m src.main --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --model faster_rcnn_r50 --mock
+    python -m src.main --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --model faster_rcnn_r50 --nsys
 ```
 
 > [!NOTE]  
@@ -78,6 +78,7 @@ Le module `src/main.py` expose les arguments suivants :
 - `--num-images` : Taille du subset (défaut : `2000`).
 - `--warmup` : Itérations d'initialisation (défaut : `50`).
 - `--mock` : Exécution rapide sur 5 images pour valider l'intégrité du pipeline.
+- `--nsys` : Profiling optimisé pour Nsys (Warmup : 10 itérations, Mesure : 15 images).
 
 ### 📝 Exportation Standardisée
 Afin de faciliter la mise en commun des données, le format d'export JSON est figé et strictement contrôlé par `src/utils.py`.
