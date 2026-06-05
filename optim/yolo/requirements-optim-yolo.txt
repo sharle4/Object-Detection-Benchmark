@@ -1,0 +1,15 @@
+# Extra dependencies for the YOLO-family S3 optimization phase.
+#
+# NONE. Every optimization in optim/yolo/ is built from CORE PyTorch:
+#   - Conv+BN fusion : torch.nn.utils.fusion.fuse_conv_bn_eval
+#   - AMP FP16       : torch.autocast
+#   - CUDA Graphs    : torch.cuda.CUDAGraph
+#   - torch.compile  : torch.compile (TorchInductor backend; Triton ships with
+#                      the CUDA PyTorch wheel)
+#
+# These require torch >= 2.4.1, which is ALREADY pinned in
+# models/yolo/requirements-yolo.txt (via the detr requirements: torch==2.4.1,
+# torchvision==0.19.1, CUDA 12.1 on Colab T4). No package is added or upgraded.
+#
+# NOTE: TensorRT / torch-tensorrt is intentionally NOT here — TensorRT is a
+# separate optimization phase with its own requirements file.

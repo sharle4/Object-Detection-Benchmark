@@ -1,3 +1,9 @@
+# Runtime result artifacts (per-model JSONs, baseline/optimized CSVs, logs) are
+# generated in Colab and never committed — only the directory structure is kept.
 *
 !.gitkeep
 !.gitignore
+# Keep the optimized/ subdir tracked (so the tree exists in the repo) while still
+# ignoring the runtime JSON/CSV that the S3 optimization scripts write into it.
+!optimized/
+!optimized/.gitkeep

@@ -1,0 +1,220 @@
+"""DAMO-YOLO-M optimization pipeline — S3 phase.
+
+Optimizations applied (in order):
+  1. torch.compile    — TorchInductor backend, applied FIRST.
+                        Rationale: DAMO-YOLO's profile shows ~32.9% CPU launch
+                        overhead and a large run-to-run variance (std ~5.30 ms),
+                        both symptoms of a heterogeneous MAE-NAS (TinyNASL35)
+                        backbone whose many differently-shaped kernels stall the
+                        CPU launcher. A static compiled graph (fused Triton
+                        kernels + scheduled launches) is the first-priority fix,
+                        before any precision change.
+                        Library: torch.compile(backend="inductor")
+  2. Conv+BN fusion   — folds BatchNorm into Conv weights algebraically on the
+                        base model. Eliminates cudnn_batch_norm (the #2 kernel in
+                        the DAMO profile); the compiled graph is rebuilt over the
+                        fused modules.
+                        Library: torch.nn.utils.fusion.fuse_conv_bn_eval
+  3. AMP FP16         — runs Conv2d/Linear in FP16 via torch.autocast.
+                        Affected ops: cudnn_convolution -> Tensor Cores.
+                        Library: torch.cuda.amp.autocast (torch.autocast)
+
+IMPORTANT (Phase 0 Q4): the MAE-NAS backbone + GFL head may carry dynamic shapes
+/ data-dependent control flow that TorchInductor cannot trace. Per spec, a
+torch.compile failure is CAUGHT, its reason logged to the JSON
+(`compile_fallback_reason`), and the pipeline CONTINUES with the un-compiled
+model. A compile failure is never fatal.
+
+Hardware: NVIDIA T4. Batch=1. FP32 input -> optimized forward -> FP32 output.
+
+Run from the repo root (Colab):
+    python -m optim.yolo.damo_yolo_m.optimize
+"""
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from utils.loop_bench import benchmark_inference
+from utils.coco_eval import evaluate_map
+from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
+from models.yolo.damo_yolo_m.load import MODEL_ID, load_model
+from models.yolo.damo_yolo_m.bench import damo_yolo_adapter
+from optim.yolo.shared import AMPWrapper, count_fused_pairs, fuse_conv_bn
+
+OUT_NAME = "damo_yolo_m"
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
+BASELINE_JSON = PROJECT_ROOT / "results" / "yolo" / f"{OUT_NAME}.json"
+
+# DAMO-YOLO preprocessing: RGB kept in [0, 255], no mean/std — matches bench.py.
+PREPROC = dict(channel_order="rgb", scale=1.0)
+
+_COMPILE_NOTE = ("TorchInductor codegens fused Triton kernels for adjacent "
+                 "elementwise ops; set TORCH_COMPILE_DEBUG=1 to dump the fusion list.")
+
+
+def _seed_all(seed: int = 42) -> None:
+    random.seed(seed); np.random.seed(seed)
+    torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)
+
+
+def _gpu_name() -> str:
+    return torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"
+
+
+def _stage(stage, opt_applied, elementary_op_changed, lat, mAP="not_measured", **extra) -> dict:
+    rec = {
+        "stage": stage, "opt_applied": opt_applied,
+        "elementary_op_changed": elementary_op_changed,
+        "mean_ms": lat["mean_ms"], "std_ms": lat["std_ms"],
+        "fps": lat["fps"], "mAP": mAP,
+    }
+    rec.update(extra)
+    return rec
+
+
+def _safe_map(model, ds, adapter):
+    try:
+        return evaluate_map(model, ds, output_adapter=adapter)
+    except Exception as e:  # noqa: BLE001
+        print(f"WARNING: mAP evaluation failed: {e!r}")
+        return f"eval_failed: {e!r}"
+
+
+def _compile_and_bench(model, x, *, n_warmup=50, n_iters=1000):
+    """Compile `model` with the inductor backend and benchmark it.
+
+    torch.compile is lazy — failures surface on the FIRST forward (inside the
+    benchmark warmup), so the whole compile+bench is guarded together. On ANY
+    failure we fall back to benchmarking the un-compiled model and return the
+    error string, so the pipeline keeps going.
+
+    Returns (handle, lat_dict, fail_reason_or_None).
+    """
+    try:
+        handle = torch.compile(model, backend="inductor")
+        lat = benchmark_inference(handle, x, n_warmup=n_warmup, n_iters=n_iters)
+        return handle, lat, None
+    except Exception as e:  # noqa: BLE001
+        print(f"  torch.compile failed ({e!r}); falling back to eager model")
+        lat = benchmark_inference(model, x, n_warmup=n_warmup, n_iters=n_iters)
+        return model, lat, repr(e)
+
+
+def _attach_map_delta(result: dict, optimized_map) -> None:
+    if not isinstance(optimized_map, dict) or not BASELINE_JSON.exists():
+        result["mAP_check"] = "baseline mAP unavailable; delta not computed"
+        return
+    try:
+        base = json.loads(BASELINE_JSON.read_text()).get("mAP")
+    except Exception:  # noqa: BLE001
+        result["mAP_check"] = "could not read baseline mAP"
+        return
+    if base is None:
+        result["mAP_check"] = "baseline JSON has no mAP field"
+        return
+    delta = optimized_map["mAP"] - base
+    result["mAP_baseline"] = base
+    result["mAP_optimized"] = optimized_map["mAP"]
+    result["mAP_delta"] = delta
+    if delta < -0.005:
+        result["mAP_warning"] = f"mAP dropped {abs(delta) * 100:.2f} points vs FP32 baseline (>0.5)"
+
+
+def main() -> dict:
+    _seed_all(42)
+    gpu = _gpu_name()
+
+    ds = get_coco_val_subset_yolo(n_images=2000, img_size=640, **PREPROC)
+    x = ds[0][0].unsqueeze(0)
+
+    stages: list[dict] = []
+    compile_reason = None  # populated if torch.compile cannot trace the NAS graph
+
+    # ----- Stage 0: baseline ---------------------------------------------------
+    base = load_model()  # also puts VENDOR on sys.path (needed by the adapter)
+    x = x.to(next(base.parameters()).device)
+    lat = benchmark_inference(base, x, n_warmup=50, n_iters=1000)
+    stages.append(_stage(
+        "baseline", "none", "none", lat,
+        mAP="not_measured (see results/yolo/%s.json for the FP32 baseline mAP)" % OUT_NAME,
+    ))
+    print(f"[baseline]        {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  (std {lat['std_ms']:.2f} ms)")
+
+    # ----- Stage 1: torch.compile (FIRST — tackle the launch overhead) ---------
+    handle, lat, compile_reason = _compile_and_bench(base, x)
+    compile_ok = compile_reason is None
+    stages.append(_stage(
+        "torch_compile",
+        "torch.compile(backend=inductor)" if compile_ok else "torch.compile (FAILED, fell back to eager)",
+        "kernel launches scheduled into a static graph; elementwise ops fused"
+        if compile_ok else "compile failed; eager model used",
+        lat,
+        note=_COMPILE_NOTE if compile_ok else None,
+        compile_fallback_reason=compile_reason,
+    ))
+    print(f"[torch_compile]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  "
+          f"({'ok' if compile_ok else 'FALLBACK'})")
+
+    # ----- Stage 2: Conv+BN fusion (on the base model) -------------------------
+    # Fold BN into Conv on the underlying base module. If compile succeeded, the
+    # compiled graph was built over the un-fused modules, so we rebuild it over
+    # the fused ones (Dynamo would otherwise keep using the stale compiled code).
+    n_pairs = count_fused_pairs(base)
+    fuse_conv_bn(base)
+    if compile_ok:
+        model_after, lat, reason2 = _compile_and_bench(base, x)
+        if reason2 is not None:          # recompile of the fused graph failed
+            compile_ok = False
+            compile_reason = reason2
+    else:
+        model_after = base
+        lat = benchmark_inference(base, x, n_warmup=50, n_iters=1000)
+    stages.append(_stage(
+        "conv_bn_fusion", "fuse_conv_bn_eval",
+        "cudnn_batch_norm eliminated; cudnn_convolution weights absorbed BN params",
+        lat, n_pairs_fused=n_pairs,
+    ))
+    print(f"[conv_bn_fusion]  {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  ({n_pairs} pairs)")
+
+    # ----- Stage 3: AMP FP16 (on top of compile + fusion) ----------------------
+    final_model = AMPWrapper(model_after)
+    lat = benchmark_inference(final_model, x, n_warmup=50, n_iters=1000)
+    stages.append(_stage(
+        "amp_fp16", "torch.autocast(cuda, float16)",
+        "cudnn_convolution dispatched to FP16 Tensor-Core kernels",
+        lat,
+    ))
+    print(f"[amp_fp16]        {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS")
+
+    # ----- mAP once on the fully optimized model -------------------------------
+    mAP = _safe_map(final_model, ds, damo_yolo_adapter)
+    if isinstance(mAP, dict):
+        stages[-1]["mAP"] = mAP["mAP"]
+        print(f"[mAP final]       {mAP['mAP']:.4f}")
+    else:
+        stages[-1]["mAP"] = mAP
+
+    result = {
+        "model": OUT_NAME, "gpu": gpu, "device": lat["device"],
+        "n_iters": lat["n_iters"],
+        "compile_ok": compile_ok,
+        "compile_fallback_reason": compile_reason,
+        "optimizations": stages,
+    }
+    _attach_map_delta(result, mAP)
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = RESULTS_DIR / f"{OUT_NAME}.json"
+    out_path.write_text(json.dumps(result, indent=2))
+    print(f"wrote {out_path}")
+    return result
+
+
+if __name__ == "__main__":
+    main()
