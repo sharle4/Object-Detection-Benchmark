@@ -41,12 +41,8 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
     elif opt_name == "compile":
         print("[Opt] Compilation du modèle avec torch.compile (Backend: Inductor)...")
         # torch.compile est disponible depuis PyTorch 2.0.
-        # mode="reduce-overhead" tente d'utiliser CUDA Graphs en interne.
-        try:
-            model = torch.compile(model, mode="reduce-overhead")
-        except Exception as e:
-            print(f"[Opt] Erreur avec reduce-overhead, essai avec default : {e}")
-            model = torch.compile(model)
+        # Attention : mode="reduce-overhead" active CUDA Graphs qui plante avec le flux dynamique des R-CNN.
+        model = torch.compile(model)
         return model, exec_context
 
     elif opt_name == "tensorrt":
@@ -117,10 +113,8 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
     elif opt_name == "amp_compile":
         print("[Opt] PyTorch AMP + torch.compile...")
         exec_context = torch.autocast(device_type=device.type, dtype=torch.float16)
-        try:
-            model = torch.compile(model, mode="reduce-overhead")
-        except:
-            model = torch.compile(model)
+        # On évite reduce-overhead à cause de CUDAGraphs + R-CNN
+        model = torch.compile(model)
         return model, exec_context
 
     elif opt_name == "amp_fuse_bn":
