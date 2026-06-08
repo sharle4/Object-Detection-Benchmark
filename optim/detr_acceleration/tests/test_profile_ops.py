@@ -7,7 +7,7 @@ rank_leaderboard / write_op_csv need no GPU. The profiler path is Colab-verified
 """
 import csv  # noqa: F401  (used by later write_op_csv tests)
 
-from optim.detr_acceleration.profile_ops import OP_COLUMNS, aggregate_optypes, diff_ops
+from optim.detr_acceleration.profile_ops import OP_COLUMNS, aggregate_optypes, diff_ops, rank_leaderboard
 
 
 def test_aggregate_sums_per_optype_and_residual():
@@ -55,3 +55,32 @@ def test_diff_marks_folded_op():
 def test_diff_flags_fused_row():
     rows = diff_ops("detr_r50", "+amp", {"fused/other": 1.0}, {"fused/other": 1.0})
     assert rows[0]["fused"] is True
+
+
+def _row(model, config, op, speedup, delta):
+    return {
+        "model": model, "config": config, "op_type": op,
+        "baseline_ms": 0.0, "config_ms": 0.0, "delta_ms": delta,
+        "speedup": speedup, "fused": op == "fused/other", "notes": "",
+    }
+
+
+def test_leaderboard_ranks_by_speedup_desc_within_config():
+    rows = [
+        _row("detr_r50", "+amp", "ReLU", 1.111, 0.2),
+        _row("detr_r50", "+amp", "Conv2d", 1.667, 6.0),
+    ]
+    md = rank_leaderboard(rows)
+    assert "## +amp" in md
+    assert md.index("Conv2d") < md.index("ReLU")  # higher speedup ranked first
+
+
+def test_leaderboard_handles_folded_and_groups_configs():
+    rows = [
+        _row("detr_r50", "+amp", "Conv2d", 1.667, 6.0),
+        _row("detr_r50", "+convbn", "FrozenBatchNorm2d", "folded", 13.0),
+    ]
+    md = rank_leaderboard(rows)
+    assert "## +amp" in md
+    assert "## +convbn" in md
+    assert "folded" in md

@@ -100,3 +100,46 @@ def diff_ops(
             "notes": "",
         })
     return rows
+
+
+def rank_leaderboard(rows: List[dict]) -> str:
+    """Markdown: per config, op-types ranked by speedup (numeric first, desc).
+
+    The combine-with-friends synthesis - names the biggest per-op win of each
+    technique and the ops it removed outright.
+    """
+    configs: List[str] = []
+    for r in rows:
+        if r["config"] not in configs:
+            configs.append(r["config"])
+
+    out: List[str] = [
+        "# DETR Acceleration - Per-Op Speedup Leaderboard",
+        "",
+        "Per-op-type device-time deltas (torch.profiler self_device_time, "
+        "baseline vs config). speedup = baseline_ms / config_ms; `folded` = op "
+        "removed by the technique; `fused/other` = device time the profiler could "
+        "not attribute to a tagged op-type (top-level functional ops, or kernels a "
+        "fusing backend merged away).",
+        "",
+    ]
+
+    def _key(r: dict) -> float:
+        s = r["speedup"]
+        return s if isinstance(s, (int, float)) else -1.0
+
+    for config in configs:
+        out.append(f"## {config}")
+        crows = sorted(
+            (r for r in rows if r["config"] == config), key=_key, reverse=True
+        )
+        for r in crows:
+            s = r["speedup"]
+            sp_txt = f"{s:.3f}x" if isinstance(s, (int, float)) else (s or "n/a")
+            out.append(
+                f"- {r['model']} / {r['op_type']}: {sp_txt} "
+                f"(saved {r['delta_ms']:.2f} ms)"
+            )
+        out.append("")
+
+    return "\n".join(out)
