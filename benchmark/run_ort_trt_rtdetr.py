@@ -134,7 +134,6 @@ def main() -> None:
     parser.add_argument("--fp16", action="store_true")
     parser.add_argument("--include-postprocess", action="store_true")
     parser.add_argument("--verbose-ort", action="store_true")
-    parser.add_argument("--opset", type=int, default=17)
     args = parser.parse_args()
 
     model_id = MODEL_IDS[args.model]

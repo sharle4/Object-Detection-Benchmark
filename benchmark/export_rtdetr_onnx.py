@@ -110,7 +110,7 @@ def main() -> None:
     parser.add_argument("--model", choices=["r18", "r50", "r101"], required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--image-size", type=int, default=640)
-    parser.add_argument("--opset", type=int, default=17)
+    parser.add_argument("--opset", type=int, default=18)
     args = parser.parse_args()
 
     export_model(
