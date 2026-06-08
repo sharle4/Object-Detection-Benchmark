@@ -181,9 +181,10 @@ def run(models: List[str]) -> List[dict]:
                 lat = benchmark_inference(bm, x, n_warmup=50, n_iters=1000)
                 if config == "baseline" and model_name in part1:
                     notes += f"; Part1 CSV mean={part1[model_name]:.1f}ms (xref)"
+                backend = "inductor" if "+compile" in config else "eager"
                 rows.append(make_row(
                     model_name, config, precision=precision, optimization=optimization,
-                    lat=lat, mAP="", notes=notes,
+                    backend=backend, lat=lat, mAP="", notes=notes,
                 ))
                 print(f"  {config:14s} p50={lat['p50']:7.2f}ms p95={lat['p95']:7.2f}ms "
                       f"fps={lat['fps']:5.1f}")
