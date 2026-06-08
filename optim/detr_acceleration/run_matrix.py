@@ -43,7 +43,7 @@ COLUMNS = [
 
 # Configs applied to every model. Deformable additionally gets MSDA variants
 # once technique #3 lands (Colab-build-gated); absent here, not silently faked.
-BASE_CONFIGS = ["baseline", "+convbn", "+amp", "+convbn+amp"]
+BASE_CONFIGS = ["baseline", "+convbn", "+amp", "+convbn+amp", "+compile", "+compile+amp"]
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"
 PART1_BASELINE_CSV = (
