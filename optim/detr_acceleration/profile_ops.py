@@ -55,3 +55,48 @@ def aggregate_optypes(
     residual = total_device_ms - tagged
     agg[FUSED_LABEL] = residual if residual > 0 else 0.0
     return agg
+
+
+OP_COLUMNS = [
+    "model", "config", "op_type",
+    "baseline_ms", "config_ms", "delta_ms", "speedup", "fused", "notes",
+]
+
+
+def diff_ops(
+    model: str, config: str,
+    baseline: Dict[str, float], config_agg: Dict[str, float],
+) -> List[dict]:
+    """Per-op-type delta rows for one config vs the baseline.
+
+    speedup = baseline_ms / config_ms when both > 0; "folded" when the op
+    existed at baseline but is gone under the config (config_ms == 0); ""
+    otherwise. fused is True for the `fused/other` row.
+    """
+    op_types: List[str] = list(baseline.keys())
+    for op in config_agg:
+        if op not in baseline:
+            op_types.append(op)
+
+    rows: List[dict] = []
+    for op in op_types:
+        b = baseline.get(op, 0.0)
+        c = config_agg.get(op, 0.0)
+        if b > 0 and c > 0:
+            speedup: object = round(b / c, 3)
+        elif b > 0 and c == 0:
+            speedup = "folded"
+        else:
+            speedup = ""
+        rows.append({
+            "model": model,
+            "config": config,
+            "op_type": op,
+            "baseline_ms": round(b, 4),
+            "config_ms": round(c, 4),
+            "delta_ms": round(b - c, 4),
+            "speedup": speedup,
+            "fused": op == FUSED_LABEL,
+            "notes": "",
+        })
+    return rows
