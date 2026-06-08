@@ -62,6 +62,7 @@ def build_config_model(model_name: str, config: str, x):
     import torch  # noqa: F401
     from optim.detr_acceleration.amp_fp16 import AutocastWrapper
     from optim.detr_acceleration.conv_bn_fold import fuse_conv_frozen_bn
+    from optim.detr_acceleration.torch_compile import compile_model
 
     load = _loader(model_name)
     m = load()
@@ -89,5 +90,16 @@ def build_config_model(model_name: str, config: str, x):
         return AutocastWrapper(m, dtype=torch.float16), "fp16-autocast", (
             "conv+frozenbn fold + amp autocast"
         ), f"folded {n} pairs, then autocast (stacked)"
+
+    if config == "+compile":
+        return compile_model(m), "fp32", "torch.compile reduce-overhead", (
+            "torch.compile(mode=reduce-overhead, fullgraph=False, dynamic=False); "
+            "first call compiles, absorbed by warmup"
+        )
+
+    if config == "+compile+amp":
+        return AutocastWrapper(compile_model(m), dtype=torch.float16), "fp16-autocast", (
+            "torch.compile reduce-overhead + amp autocast"
+        ), "compiled graph run under fp16 autocast (stacked)"
 
     raise ValueError(f"unknown config: {config}")
