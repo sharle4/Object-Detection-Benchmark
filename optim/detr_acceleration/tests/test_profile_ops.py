@@ -99,3 +99,17 @@ def test_write_op_csv_roundtrip(tmp_path):
     assert list(got[0].keys()) == OP_COLUMNS
     assert got[0]["model"] == "detr_r50"
     assert got[0]["op_type"] == "Conv2d"
+
+
+def test_leaderboard_tolerates_failure_rows_with_blank_delta():
+    rows = [
+        _row("detr_r50", "+amp", "Conv2d", 1.667, 6.0),
+        {  # failure row as written by run() when a config fails to profile
+            "model": "dab_detr_r50", "config": "+amp", "op_type": "fused/other",
+            "baseline_ms": "", "config_ms": "", "delta_ms": "", "speedup": "",
+            "fused": True, "notes": "FAILED: RuntimeError: boom",
+        },
+    ]
+    md = rank_leaderboard(rows)  # must not raise
+    assert "## +amp" in md
+    assert "dab_detr_r50" in md

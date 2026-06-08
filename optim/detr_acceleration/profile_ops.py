@@ -145,9 +145,11 @@ def rank_leaderboard(rows: List[dict]) -> str:
         for r in crows:
             s = r["speedup"]
             sp_txt = f"{s:.3f}x" if isinstance(s, (int, float)) else (s or "n/a")
+            d = r["delta_ms"]
+            delta_txt = f"{d:.2f}" if isinstance(d, (int, float)) else "n/a"
             out.append(
                 f"- {r['model']} / {r['op_type']}: {sp_txt} "
-                f"(saved {r['delta_ms']:.2f} ms)"
+                f"(saved {delta_txt} ms)"
             )
         out.append("")
 
@@ -216,8 +218,9 @@ def profile_optypes(model, x) -> Tuple[List[Tuple[str, float]], float]:
     """
     import torch
     from torch.profiler import ProfilerActivity, profile
+    from optim.detr_acceleration.amp_fp16 import AutocastWrapper
 
-    inner = getattr(model, "model", model)  # unwrap AutocastWrapper
+    inner = model.model if isinstance(model, AutocastWrapper) else model
     handles = _tag_leaves(inner)
     try:
         with torch.inference_mode():
