@@ -31,7 +31,9 @@ from __future__ import annotations
 import csv
 import sys
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Dict, List, Optional
+
+from optim.detr_acceleration.op_configs import DEFAULT_MODELS, build_config_model
 
 # Column order for the CSV (matches the spec).
 COLUMNS = [
@@ -42,10 +44,6 @@ COLUMNS = [
 # Configs applied to every model. Deformable additionally gets MSDA variants
 # once technique #3 lands (Colab-build-gated); absent here, not silently faked.
 BASE_CONFIGS = ["baseline", "+convbn", "+amp", "+convbn+amp"]
-
-DEFAULT_MODELS = [
-    "detr_r50", "conditional_detr_r50", "dab_detr_r50", "deformable_detr_r50",
-]
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"
 PART1_BASELINE_CSV = (
@@ -167,12 +165,6 @@ def _needle_comment(model: str, mrows: List[dict]) -> str:
 # --------------------------------------------------------------------------- #
 # Torch-dependent benchmarking (lazy imports).
 # --------------------------------------------------------------------------- #
-def _loader(model_name: str) -> Callable[[], object]:
-    import importlib
-
-    return importlib.import_module(f"models.detr.{model_name}.load").load_model
-
-
 def _get_input(size: int = 640):
     """Fixed 640x640 input — the Part 1 / report protocol (Section 2, Table 8).
 
@@ -198,45 +190,6 @@ def _get_input(size: int = 640):
         return torch.randn(1, 3, size, size, device=dev), f"random {size}x{size}"
 
 
-def _build_config_model(model_name: str, config: str, x):
-    """Return (bench_model, precision, optimization, notes) for one config.
-
-    Loads a FRESH model each time because +convbn folds weights in place.
-    """
-    import torch  # noqa: F401
-    from optim.detr_acceleration.amp_fp16 import AutocastWrapper
-    from optim.detr_acceleration.conv_bn_fold import fuse_conv_frozen_bn
-
-    load = _loader(model_name)
-    m = load()
-
-    if config == "baseline":
-        return m, "fp32", "none", "in-session baseline (same fixed image)"
-
-    if config == "+convbn":
-        fuse_conv_frozen_bn(m, sample_input=x, atol=1e-4, rtol=1e-3)
-        n = getattr(m, "_convbn_folded_pairs", "?")
-        err = getattr(m, "_convbn_equiv_max_err", None)
-        return m, "fp32", "conv+frozenbn fold", (
-            f"folded {n} pairs; equiv max_err={err:.1e}; exact -> mAP=baseline"
-            if err is not None else f"folded {n} pairs; exact -> mAP=baseline"
-        )
-
-    if config == "+amp":
-        return AutocastWrapper(m, dtype=torch.float16), "fp16-autocast", "amp autocast", (
-            "weights fp32, conv/linear/matmul activations fp16, norms/softmax fp32"
-        )
-
-    if config == "+convbn+amp":
-        fuse_conv_frozen_bn(m, sample_input=x, atol=1e-4, rtol=1e-3)
-        n = getattr(m, "_convbn_folded_pairs", "?")
-        return AutocastWrapper(m, dtype=torch.float16), "fp16-autocast", (
-            "conv+frozenbn fold + amp autocast"
-        ), f"folded {n} pairs, then autocast (stacked)"
-
-    raise ValueError(f"unknown config: {config}")
-
-
 def run(models: List[str]) -> List[dict]:
     from utils.loop_bench import benchmark_inference
 
@@ -249,7 +202,7 @@ def run(models: List[str]) -> List[dict]:
         print(f"\n===== {model_name} =====")
         for config in BASE_CONFIGS:
             try:
-                bm, precision, optimization, notes = _build_config_model(model_name, config, x)
+                bm, precision, optimization, notes = build_config_model(model_name, config, x)
                 lat = benchmark_inference(bm, x, n_warmup=50, n_iters=1000)
                 if config == "baseline" and model_name in part1:
                     notes += f"; Part1 CSV mean={part1[model_name]:.1f}ms (xref)"
