@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from optim.detr_acceleration.op_configs import DEFAULT_MODELS, build_config_model
+from optim.detr_acceleration.op_configs import DEFAULT_MODELS, build_config_model, get_input
 
 # Column order for the CSV (matches the spec).
 COLUMNS = [
@@ -165,35 +165,10 @@ def _needle_comment(model: str, mrows: List[dict]) -> str:
 # --------------------------------------------------------------------------- #
 # Torch-dependent benchmarking (lazy imports).
 # --------------------------------------------------------------------------- #
-def _get_input(size: int = 640):
-    """Fixed 640x640 input — the Part 1 / report protocol (Section 2, Table 8).
-
-    get_fixed_image is the team's COCO image but DETR-preprocessed to 800x1067
-    (shortest side 800), which runs ~8% slower than the report's 640x640 square.
-    Latency is content-independent, so we resize that image to size x size to
-    reproduce the baseline the report cites (DETR R50 ~77.8 ms) and keep the
-    matrix consistent with Section 7.
-    """
-    import torch
-    import torch.nn.functional as F
-
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    try:
-        from utils.coco_loader import get_fixed_image
-
-        x = get_fixed_image().to(dev)
-        if tuple(x.shape[-2:]) != (size, size):
-            x = F.interpolate(x, size=(size, size), mode="bilinear", align_corners=False)
-        return x, f"get_fixed_image resized to {size}x{size} (report protocol)"
-    except Exception as e:  # noqa: BLE001
-        print(f"[input] get_fixed_image unavailable ({e!r}); random {size}x{size}")
-        return torch.randn(1, 3, size, size, device=dev), f"random {size}x{size}"
-
-
 def run(models: List[str]) -> List[dict]:
     from utils.loop_bench import benchmark_inference
 
-    x, src = _get_input()
+    x, src = get_input()
     print(f"[input] {src}  shape={tuple(x.shape)}")
     part1 = _load_part1_baseline()
 

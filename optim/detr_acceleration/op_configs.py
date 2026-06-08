@@ -6,8 +6,12 @@ whole-model matrix (run_matrix.py) and the per-op delta harness
 AutocastWrapper fp16" is defined once. Future techniques (#3 MSDA,
 #4 torch.compile, #5 CUDA graphs) each add ONE branch below.
 
-torch and the technique modules are imported lazily inside build_config_model,
-so importing this module is torch-free.
+It also owns get_input (the fixed 640x640 benchmark image), so the whole-model
+matrix and the per-op harness provably measure the IDENTICAL input - if the
+resize protocol ever changes, it changes in one place for both tools.
+
+torch and the technique modules are imported lazily inside the functions, so
+importing this module is torch-free.
 """
 from __future__ import annotations
 
@@ -22,6 +26,32 @@ def _loader(model_name: str) -> Callable[[], object]:
     import importlib
 
     return importlib.import_module(f"models.detr.{model_name}.load").load_model
+
+
+def get_input(size: int = 640):
+    """Fixed 640x640 input — the Part 1 / report protocol (Section 2, Table 8).
+
+    get_fixed_image is the team's COCO image but DETR-preprocessed to 800x1067
+    (shortest side 800), which runs ~8% slower than the report's 640x640 square.
+    Latency is content-independent, so we resize that image to size x size to
+    reproduce the baseline the report cites (DETR R50 ~77.8 ms) and keep the
+    matrix consistent with Section 7. Shared by run_matrix and profile_ops so
+    both tools measure the identical input.
+    """
+    import torch
+    import torch.nn.functional as F
+
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    try:
+        from utils.coco_loader import get_fixed_image
+
+        x = get_fixed_image().to(dev)
+        if tuple(x.shape[-2:]) != (size, size):
+            x = F.interpolate(x, size=(size, size), mode="bilinear", align_corners=False)
+        return x, f"get_fixed_image resized to {size}x{size} (report protocol)"
+    except Exception as e:  # noqa: BLE001
+        print(f"[input] get_fixed_image unavailable ({e!r}); random {size}x{size}")
+        return torch.randn(1, 3, size, size, device=dev), f"random {size}x{size}"
 
 
 def build_config_model(model_name: str, config: str, x):
