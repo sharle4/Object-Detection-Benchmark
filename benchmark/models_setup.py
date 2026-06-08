@@ -466,11 +466,32 @@ def build_dummy_tiny(device: torch.device, precision: str = "fp32", torch_compil
 
 
 HF_RTDETR_MODELS: List[str] = ["rtdetr_hf_r18", "rtdetr_hf_r50", "rtdetr_hf_r101"]
+ORT_TRT_RTDETR_MODELS: List[str] = ["rtdetr_ort_trt_r18", "rtdetr_ort_trt_r50", "rtdetr_ort_trt_r101"]
+
+
+def _make_ort_trt_builder(model_key: str) -> Callable[[torch.device, str, bool, str], DetectionModelWrapper]:
+    def builder(
+        device: torch.device,
+        precision: str = "fp32",
+        torch_compile: bool = False,
+        compile_mode: str = "reduce-overhead",
+    ) -> DetectionModelWrapper:
+        if torch_compile:
+            raise ValueError("torch.compile is only valid for the PyTorch runtime, not ONNX Runtime TensorRT EP.")
+        from benchmark.ort_trt_runtime import build_ort_trt_rtdetr
+
+        return build_ort_trt_rtdetr(model_key=model_key, device=device, precision=precision)
+
+    return builder
+
 
 MODEL_REGISTRY: Dict[str, Callable[[torch.device, str, bool, str], DetectionModelWrapper]] = {
     "rtdetr_hf_r18": _make_rtdetr_builder("PekingU/rtdetr_r18vd", "rtdetr_hf_r18", "RT-DETR (HF, R18)"),
     "rtdetr_hf_r50": _make_rtdetr_builder("PekingU/rtdetr_r50vd", "rtdetr_hf_r50", "RT-DETR (HF, R50)"),
     "rtdetr_hf_r101": _make_rtdetr_builder("PekingU/rtdetr_r101vd", "rtdetr_hf_r101", "RT-DETR (HF, R101)"),
+    "rtdetr_ort_trt_r18": _make_ort_trt_builder("r18"),
+    "rtdetr_ort_trt_r50": _make_ort_trt_builder("r50"),
+    "rtdetr_ort_trt_r101": _make_ort_trt_builder("r101"),
     "dummy_tiny": build_dummy_tiny,
 }
 
@@ -478,6 +499,8 @@ MODEL_GROUPS: Dict[str, List[str]] = {
     "p6": HF_RTDETR_MODELS,
     "p6_hf": HF_RTDETR_MODELS,
     "hf": HF_RTDETR_MODELS,
+    "p6_ort_trt": ORT_TRT_RTDETR_MODELS,
+    "ort_trt": ORT_TRT_RTDETR_MODELS,
     "smoke": ["dummy_tiny"],
 }
 

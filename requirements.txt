@@ -12,3 +12,5 @@ accelerate>=0.30
 timm>=1.0
 opencv-python
 py-spy
+onnx>=1.16
+onnxruntime-gpu>=1.22

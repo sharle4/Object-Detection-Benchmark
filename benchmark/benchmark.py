@@ -64,6 +64,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--subset-seed", type=int, default=42, help="COCO subset RNG seed (protocol default: 42)")
     parser.add_argument("--subset-ids-file", default=None, help="Optional shared subset id file")
     parser.add_argument("--batch-size", type=int, default=1, help="Must remain 1 for protocol compliance")
+    parser.add_argument(
+        "--runtime",
+        type=str,
+        default="torch",
+        choices=["torch", "ort_trt"],
+        help=(
+            "Runtime backend. torch = current Hugging Face/PyTorch path. "
+            "ort_trt = exported ONNX graph executed with ONNX Runtime TensorRT Execution Provider."
+        ),
+    )
     parser.add_argument("--warmup-iters", type=int, default=50)
     parser.add_argument("--bench-iters", type=int, default=1000)
     parser.add_argument("--device", default="cuda", help="cuda or cpu. Protocol runs require cuda/T4.")
@@ -78,10 +88,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true", help="CPU-only smoke test; not final protocol compliant")
     parser.add_argument("--no-zip", action="store_true")
     parser.add_argument("--zip-name", default="dsai_p6_hf_only_results.zip")
-    parser.add_argument("--precision", type=str, default="fp32", choices=["fp32", "amp_fp16"], help=(
+    parser.add_argument("--precision", type=str, default="fp32", choices=["fp32", "amp_fp16", "fp16"], help=(
         "Inference precision. "
-        "fp32 = baseline PyTorch eager FP32. "
-        "amp_fp16 = PyTorch AMP autocast with float16 on CUDA."
+        "fp32 = baseline FP32. "
+        "amp_fp16 = PyTorch AMP autocast with float16 on CUDA. "
+        "fp16 = deployment FP16, currently used by ONNX Runtime TensorRT EP."
     ))
     parser.add_argument(
     "--torch-compile",
@@ -99,6 +110,11 @@ def parse_args() -> argparse.Namespace:
             "reduce-overhead = good for batch size 1 / launch overhead; "
             "max-autotune = slower compile, potentially faster inference."
         ))
+    parser.add_argument("--ort-onnx-dir", default="./onnx_models", help="Directory for exported RT-DETR ONNX graphs")
+    parser.add_argument("--ort-cache-dir", default="./outputs_ort_trt/cache", help="Directory for ORT TensorRT engine/timing caches")
+    parser.add_argument("--ort-opset", type=int, default=18, help="ONNX opset used when auto-exporting RT-DETR")
+    parser.add_argument("--ort-image-size", type=int, default=640, help="Static export size used by the RT-DETR image processor")
+    parser.add_argument("--ort-no-auto-export", action="store_true", help="Require pre-exported ONNX files instead of exporting automatically")
     return parser.parse_args()
 
 
@@ -120,6 +136,45 @@ def _resolve_coco_images_dir(args: argparse.Namespace) -> Optional[Path]:
         candidate = Path(args.coco_root) / "val2017"
         return candidate
     return None
+
+
+def _configure_runtime(args: argparse.Namespace) -> None:
+    """Validate runtime-specific CLI combinations and expose ORT settings."""
+    if args.runtime == "torch":
+        if args.precision == "fp16":
+            raise ValueError("Use --precision amp_fp16 for PyTorch mixed precision; --precision fp16 is reserved for deployment runtimes.")
+        return
+
+    if args.runtime == "ort_trt":
+        if args.torch_compile:
+            raise ValueError("--torch-compile cannot be combined with --runtime ort_trt.")
+        if args.precision == "amp_fp16":
+            raise ValueError("Use --precision fp16, not amp_fp16, for ONNX Runtime TensorRT EP FP16.")
+        os.environ["DSAI_ORT_TRT_ONNX_DIR"] = str(args.ort_onnx_dir)
+        os.environ["DSAI_ORT_TRT_CACHE_DIR"] = str(args.ort_cache_dir)
+        os.environ["DSAI_ORT_TRT_OPSET"] = str(args.ort_opset)
+        os.environ["DSAI_ORT_TRT_IMAGE_SIZE"] = str(args.ort_image_size)
+        os.environ["DSAI_ORT_TRT_AUTO_EXPORT"] = "0" if args.ort_no_auto_export else "1"
+        if not args.skip_profiler:
+            print("[benchmark] ORT TensorRT runtime selected: disabling torch.profiler; use Nsight Systems for kernel/API attribution.")
+            args.skip_profiler = True
+
+
+def _map_model_names_for_runtime(model_names: List[str], runtime: str) -> List[str]:
+    if runtime != "ort_trt":
+        return model_names
+    mapping = {
+        "rtdetr_hf_r18": "rtdetr_ort_trt_r18",
+        "rtdetr_hf_r50": "rtdetr_ort_trt_r50",
+        "rtdetr_hf_r101": "rtdetr_ort_trt_r101",
+        "rtdetr_ort_trt_r18": "rtdetr_ort_trt_r18",
+        "rtdetr_ort_trt_r50": "rtdetr_ort_trt_r50",
+        "rtdetr_ort_trt_r101": "rtdetr_ort_trt_r101",
+    }
+    unknown = [name for name in model_names if name not in mapping]
+    if unknown:
+        raise ValueError(f"--runtime ort_trt only supports RT-DETR HF R18/R50/R101. Unsupported: {unknown}")
+    return [mapping[name] for name in model_names]
 
 
 def _prepare_samples(args: argparse.Namespace, owner_dir: Path) -> Sequence[ImageSample]:
@@ -184,9 +239,17 @@ def _write_config(
             "postprocessing_included": True,
             "nms_included_or_marked": True,
             "precision": args.precision,
+            "runtime": args.runtime,
             "dry_run": bool(dry_run),
             "torch_compile": bool(args.torch_compile),
             "compile_mode": args.compile_mode,
+            "ort_trt": {
+                "onnx_dir": args.ort_onnx_dir,
+                "cache_dir": args.ort_cache_dir,
+                "opset": args.ort_opset,
+                "image_size": args.ort_image_size,
+                "auto_export": not bool(args.ort_no_auto_export),
+            },
         },
         "model": model_info,
         "environment": env,
@@ -295,6 +358,11 @@ def run_one_model(
         "postprocess_included": wrapper.spec.postprocess_included,
         "submodule_labels": wrapper.submodule_labels,
         "missing_optional_hook_labels": wrapper.missing_hook_labels,
+        "runtime": args.runtime,
+        "onnx_path": getattr(wrapper, "onnx_path", None),
+        "ort_cache_dir": getattr(wrapper, "ort_cache_dir", None),
+        "ort_providers": getattr(wrapper, "ort_providers", None),
+        "ort_trt_options": getattr(wrapper, "ort_trt_options", None),
     }
     _write_config(model_dir / "config.yaml", args, model_info, env, dry_run=args.dry_run)
 
@@ -398,6 +466,11 @@ def run_one_model(
         "warmup_iters": args.warmup_iters,
         "bench_iters": args.bench_iters,
         "precision": args.precision,
+        "runtime": args.runtime,
+        "backend": "ONNX Runtime + TensorRT EP" if args.runtime == "ort_trt" else "PyTorch/HuggingFace",
+        "onnx_path": getattr(wrapper, "onnx_path", None),
+        "ort_cache_dir": getattr(wrapper, "ort_cache_dir", None),
+        "ort_providers": ";".join(getattr(wrapper, "ort_providers", []) or []),
         "postprocess_included": wrapper.spec.postprocess_included,
         "has_nms": wrapper.spec.has_nms,
         "torch_compile": bool(args.torch_compile),
@@ -419,6 +492,7 @@ def run_one_model(
 
 def main() -> None:
     args = parse_args()
+    _configure_runtime(args)
     if args.batch_size != 1:
         raise ValueError("Protocol violation: batch size must be 1.")
     device = _device_from_args(args)
@@ -429,6 +503,8 @@ def main() -> None:
     if not args.dry_run and "t4" not in str(env["gpu"]).lower():
         print(f"[benchmark] WARNING: protocol GPU should be NVIDIA Tesla T4, detected {env['gpu']}")
     model_names = resolve_model_list(args.models, allow_internal=args.dry_run)
+    model_names = _map_model_names_for_runtime(model_names, args.runtime)
+    print(f"[benchmark] runtime={args.runtime}")
     print(f"[benchmark] models={model_names}")
     print(f"[benchmark] output={owner_dir}")
     model_dirs: List[Path] = []

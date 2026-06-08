@@ -108,7 +108,7 @@ NCU_BENCH_CMD=(
 )
 
 echo ""
-echo "[1/1] Running Nsight Systems (nsys)..."
+echo "[1/2] Running Nsight Systems (nsys)..."
 echo "       Full protocol command, wrapped with system timeline capture."
 echo ""
 
@@ -126,6 +126,28 @@ if command -v nsys &> /dev/null; then
     echo "  nsys report saved to: ${NVIDIA_PROFILE_DIR}/nsys_benchmark.nsys-rep"
 else
     echo "  WARNING: nsys not found. Skipping."
+    echo "  Run 'bash setup_colab.sh' to install."
+fi
+
+echo ""
+echo "[2/2] Running Nsight Compute (ncu)..."
+echo "       Same protocol inputs, but only 5 timed iterations because ncu is slow."
+echo ""
+
+if command -v ncu &> /dev/null; then
+    ncu \
+        --set full \
+        --target-processes all \
+        --launch-skip 50 \
+        --launch-count 100 \
+        -o "${NVIDIA_PROFILE_DIR}/ncu_benchmark" \
+        --force-overwrite \
+        "${NCU_BENCH_CMD[@]}"
+
+    echo ""
+    echo "  ncu report saved to: ${NVIDIA_PROFILE_DIR}/ncu_benchmark.ncu-rep"
+else
+    echo "  WARNING: ncu not found. Skipping."
     echo "  Run 'bash setup_colab.sh' to install."
 fi
 
