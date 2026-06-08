@@ -7,7 +7,7 @@ rank_leaderboard / write_op_csv need no GPU. The profiler path is Colab-verified
 """
 import csv  # noqa: F401  (used by later write_op_csv tests)
 
-from optim.detr_acceleration.profile_ops import OP_COLUMNS, aggregate_optypes, diff_ops, rank_leaderboard
+from optim.detr_acceleration.profile_ops import OP_COLUMNS, aggregate_optypes, diff_ops, rank_leaderboard, write_op_csv
 
 
 def test_aggregate_sums_per_optype_and_residual():
@@ -84,3 +84,18 @@ def test_leaderboard_handles_folded_and_groups_configs():
     assert "## +amp" in md
     assert "## +convbn" in md
     assert "folded" in md
+
+
+def test_write_op_csv_roundtrip(tmp_path):
+    rows = diff_ops(
+        "detr_r50", "+amp",
+        {"Conv2d": 15.0, "fused/other": 1.0},
+        {"Conv2d": 9.0, "fused/other": 1.0},
+    )
+    p = tmp_path / "op_deltas.csv"
+    write_op_csv(rows, p)
+    with p.open(encoding="utf-8") as f:
+        got = list(csv.DictReader(f))
+    assert list(got[0].keys()) == OP_COLUMNS
+    assert got[0]["model"] == "detr_r50"
+    assert got[0]["op_type"] == "Conv2d"
