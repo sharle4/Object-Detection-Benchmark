@@ -54,7 +54,7 @@ BASELINE_MEAN_MS = {
 
 CSV_COLUMNS = [
     "model", "stage", "opt_applied", "elementary_op_changed",
-    "mean_ms", "fps", "mAP", "speedup_vs_baseline",
+    "mean_ms", "fps", "mAP", "speedup_vs_baseline", "status",
 ]
 
 
@@ -101,8 +101,58 @@ def _rows_for_model(model: str, payload: dict) -> list[dict]:
             "fps": stage.get("fps"),
             "mAP": stage.get("mAP"),
             "speedup_vs_baseline": round(speedup, 3) if isinstance(speedup, float) else speedup,
+            # "status" is only set by the tensorrt_fp16 stage (ok/failed); blank for
+            # the legacy fusion/AMP/graph/compile stages, which never report one.
+            "status": stage.get("status", ""),
         })
     return rows
+
+
+def _stage_ms(payload: dict, stage_name: str):
+    """mean_ms of the first stage with the given name, or None."""
+    for st in payload.get("optimizations", []):
+        if st.get("stage") == stage_name:
+            return st.get("mean_ms")
+    return None
+
+
+def _amp_final_ms(payload: dict):
+    """mean_ms of the last optimized stage that is neither baseline nor TensorRT —
+    i.e. the S3 'final' model (AMP / CUDA-graphs / torch.compile, per model)."""
+    prev = [st for st in payload.get("optimizations", [])
+            if st.get("stage") not in ("baseline", "tensorrt_fp16")]
+    return prev[-1].get("mean_ms") if prev else None
+
+
+def _trt_status(payload: dict) -> str:
+    for st in payload.get("optimizations", []):
+        if st.get("stage") == "tensorrt_fp16":
+            return st.get("status", "?")
+    return "absent"
+
+
+def _print_summary(payloads: dict) -> None:
+    """Print a baseline -> AMP-final -> TensorRT-FP16 latency comparison table."""
+    def f(v):
+        return f"{v:7.2f}" if isinstance(v, (int, float)) else f"{'--':>7}"
+
+    def sp(base, other):
+        if isinstance(base, (int, float)) and isinstance(other, (int, float)) and other:
+            return f"{base / other:5.2f}x"
+        return "   -- "
+
+    print("\n" + "=" * 88)
+    print("S3 + TensorRT latency summary  (T4, batch=1, mean ms)")
+    print("=" * 88)
+    print(f"{'model':<13}{'base':>9}{'amp_fin':>9}{'trt_fp16':>10}   "
+          f"{'amp_sp':>6} {'trt_sp':>6}   trt_status")
+    print("-" * 88)
+    for m, p in payloads.items():
+        base, amp, trt = _stage_ms(p, "baseline"), _amp_final_ms(p), _stage_ms(p, "tensorrt_fp16")
+        print(f"{m:<13}{f(base):>9}{f(amp):>9}{f(trt):>10}   "
+              f"{sp(base, amp):>6} {sp(base, trt):>6}   {_trt_status(p)}")
+    print("=" * 88)
+    print("amp_sp = baseline/amp_final ; trt_sp = baseline/trt_fp16  (higher = faster)")
 
 
 def main() -> None:
@@ -110,6 +160,7 @@ def main() -> None:
     with open(LOG_PATH, "w") as log_file:
         log_file.write(f"run_all_optimizations start: {datetime.now().isoformat(timespec='seconds')}\n")
         all_rows: list[dict] = []
+        payloads: dict[str, dict] = {}
         for m in MODELS:
             ok = _run_one(m, log_file)
             if not ok:
@@ -124,6 +175,7 @@ def main() -> None:
                 log_file.write(f"WARN: failed to parse {json_path}: {e}\n")
                 continue
             all_rows.extend(_rows_for_model(m, payload))
+            payloads[m] = payload
 
         with open(CSV_PATH, "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS, extrasaction="ignore")
@@ -132,6 +184,7 @@ def main() -> None:
 
     print(f"\nwrote {CSV_PATH}  ({len(all_rows)} rows)")
     print(f"wrote {LOG_PATH}")
+    _print_summary(payloads)
 
 
 if __name__ == "__main__":

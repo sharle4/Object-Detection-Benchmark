@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import random
+import traceback
 from pathlib import Path
 
 import numpy as np
@@ -38,11 +39,14 @@ from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
 from models.yolo.yolov7.load import MODEL_ID, load_model
 from models.yolo.yolov7.bench import yolov7_adapter
 from optim.yolo.shared import AMPWrapper
+from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
 
 OUT_NAME = "yolov7"
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
 BASELINE_JSON = PROJECT_ROOT / "results" / "yolo" / f"{OUT_NAME}.json"
+LOAD_PY = PROJECT_ROOT / "models" / "yolo" / OUT_NAME / "load.py"
+ENGINE_CACHE = RESULTS_DIR / OUT_NAME / "engine_fp16.trt"
 
 # YOLOv7 preprocessing: RGB scaled to [0, 1] (model does img.float()/255 itself in
 # the reference repo; here the dataset does it) — matches bench.py defaults.
@@ -101,6 +105,69 @@ def _attach_map_delta(result: dict, optimized_map) -> None:
     result["mAP_delta"] = delta
     if delta < -0.005:
         result["mAP_warning"] = f"mAP dropped {abs(delta) * 100:.2f} points vs FP32 baseline (>0.5)"
+
+
+def _tensorrt_stage(x, ds, adapter, can_eval_map: bool) -> dict:
+    """Final stage: build a TensorRT FP16 engine from a PRISTINE baseline and bench it.
+
+    Flag-2 rationale (elementary-brick level): TensorRT must build from a clean FP32
+    graph, NOT the object the earlier stages produced. By this point the baseline has
+    been Conv+BN-folded IN PLACE by fuse_conv_bn (every BatchNorm folded into its Conv
+    and replaced by nn.Identity) and/or wrapped in AMPWrapper / torch.compile, so the
+    canonical `Conv -> BN -> activation` pattern is gone or hidden. Re-calling
+    load_model() returns a fresh FP32 graph rebuilt from the cached checkpoint, which
+    is exactly what TensorRT's pattern matcher needs to detect Conv+BN+activation and
+    fuse each into one tactic-tuned FP16 myelin kernel (TRT does its OWN BN fold and
+    per-layer precision selection; PyTorch-side optimizations would only hide it).
+
+    Any build/run error is caught: the full traceback is stored (status="failed",
+    failure_reason=<tb>) and the pipeline continues so the other models still run.
+    """
+    try:
+        fresh = load_model()  # pristine FP32 graph; checkpoint is already cached
+        trt_model = TensorRTWrapper(
+            fresh, x, precision="fp16",
+            engine_cache_path=ENGINE_CACHE, invalidate_if_newer_than=LOAD_PY,
+        )
+        lat = benchmark_inference(trt_model, x, n_warmup=50, n_iters=1000)
+    except Exception:  # noqa: BLE001 -- never abort the pipeline
+        tb = traceback.format_exc()
+        print("[tensorrt_fp16]   BUILD/RUN FAILED:")
+        print(tb)
+        return _stage(
+            "tensorrt_fp16", "torch.onnx.export + TensorRT FP16 engine build",
+            "engine build/run failed; no elementary op changed",
+            {"mean_ms": None, "std_ms": None, "fps": None},
+            mAP=None, status="failed", failure_reason=tb,
+            engine_build_time_s=None, engine_cache_hit=False,
+            mAP_status="failed_runtime_error",
+        )
+
+    # mAP only where the raw engine output matches the structure the imported adapter
+    # expects (YOLOX = single tensor). For tuple/BoxList models the engine cannot
+    # reproduce that structure, so mAP is null and mAP_status records WHY.
+    if can_eval_map:
+        m = _safe_map(trt_model, ds, adapter)
+        if isinstance(m, dict):
+            mAP, mAP_status = m["mAP"], "ok"
+            print(f"[tensorrt_fp16]   mAP {m['mAP']:.4f}")
+        else:
+            mAP, mAP_status = None, "failed_runtime_error"
+    else:
+        mAP, mAP_status = None, "skipped_output_format_mismatch"
+
+    print(f"[tensorrt_fp16]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  "
+          f"[{trt_model.backend}, build {trt_model.engine_build_time_s:.1f}s, "
+          f"cache_hit={trt_model.engine_cache_hit}]")
+    return _stage(
+        "tensorrt_fp16", "torch.onnx.export + TensorRT FP16 engine build",
+        "all Conv2d -> per-shape tactic-tuned kernels; Conv+BN+act -> one fused myelin "
+        "kernel; FP16 Tensor-Core layers w/ FP32 fallback; whole graph -> one engine "
+        "launch (per-kernel CPU launch overhead -> ~0)",
+        lat, mAP=mAP, status="ok",
+        engine_build_time_s=round(trt_model.engine_build_time_s, 3),
+        engine_cache_hit=trt_model.engine_cache_hit, mAP_status=mAP_status,
+    )
 
 
 def main() -> dict:
@@ -162,6 +229,13 @@ def main() -> dict:
         print(f"[mAP final]       {mAP['mAP']:.4f}")
     else:
         stages[-1]["mAP"] = mAP
+
+    # TensorRT FP16 -- NEW final stage, built from a FRESH load_model(): `model` was
+    # wrapped in AMPWrapper + torch.compile by the stages above (and already RepConv/
+    # Conv-BN fused at load); TRT builds best from the clean fused FP32 deploy graph.
+    # can_eval_map=False: YOLOv7's tuple output cannot be reproduced by the engine, so
+    # mAP is skipped (mAP_status=skipped_output_format_mismatch). See _tensorrt_stage.
+    stages.append(_tensorrt_stage(x, ds, yolov7_adapter, can_eval_map=False))
 
     result = {
         "model": OUT_NAME, "gpu": gpu, "device": lat["device"],

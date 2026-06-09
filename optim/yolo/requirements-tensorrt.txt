@@ -1,0 +1,28 @@
+# Extra dependencies for the TensorRT FP16 optimization stage (optim/yolo/).
+#
+# This is the "separate requirements file" referenced by requirements-optim-yolo.txt:
+# TensorRT is intentionally NOT pulled in by the core S3 phase (Conv+BN fusion / AMP /
+# CUDA Graphs / torch.compile), which is pure-PyTorch. Install these ONLY when you
+# want the tensorrt_fp16 stage.
+#
+# Environment (Colab T4): torch==2.4.1, torchvision==0.19.1, CUDA 12.1, Python 3.12.
+# torch-tensorrt MUST match the installed torch minor (2.4.x) — a mismatch is the
+# single most common cause of a hard import/ABI failure. Do not bump torch.
+#
+#   onnxruntime  -> ALREADY installed by notebook 05 pip cell a6c3eff5 (not repeated here)
+#
+# torch-tensorrt 2.4.0 is built against torch 2.4 / CUDA 12.1 and transitively pulls in
+# the matching `tensorrt` (10.x) runtime. `onnx` is the exporter/IR package used by the
+# wrapper's ONNX fallback path (torch.onnx.export itself ships with torch, but the
+# tensorrt OnnxParser + any model.onnx round-trip want the package present).
+torch-tensorrt==2.4.0
+onnx>=1.16.0
+
+# Install on Colab (the cu121 index is where the torch-2.4 build of torch-tensorrt lives):
+#   !pip install -r optim/yolo/requirements-tensorrt.txt \
+#       --extra-index-url https://download.pytorch.org/whl/cu121
+#
+# If torch-tensorrt resolution fails on the runtime, the wrapper falls back to building
+# the engine straight from ONNX via the standalone `tensorrt` Python API; in that case
+# install `tensorrt` explicitly instead:
+#   !pip install onnx tensorrt --extra-index-url https://download.pytorch.org/whl/cu121
