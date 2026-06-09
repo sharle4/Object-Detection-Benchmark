@@ -213,7 +213,6 @@ run_nsys_for_model() {
     profile_base="${profile_dir}/nsys_benchmark"
 
     mkdir -p "$profile_dir"
-    mkdir -p "${profile_dir}/tmp"
 
     echo ""
     echo "======================================================================"
@@ -250,7 +249,12 @@ run_nsys_for_model() {
     echo "[nsys] command under profiler:"
     echo "$nsys_cmd"
 
-    export TMPDIR="${profile_dir}/tmp"
+    nsys_tmp_dir="/tmp/dsai_nsys_${OWNER}_${short_name}_$$"
+    rm -rf "$nsys_tmp_dir"
+    mkdir -p "$nsys_tmp_dir"
+    export TMPDIR="$nsys_tmp_dir"
+
+    echo "[nsys] TMPDIR: ${TMPDIR}"
 
     echo ""
     echo "[nsys] actual nsys command:"
