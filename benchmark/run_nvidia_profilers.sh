@@ -112,6 +112,7 @@ NSYS_BENCH_CMD=(
     --output-dir "${OUTPUT_DIR}"
     --skip-profiler
     --skip-viz
+    --skip-map
     --no-zip
     "${OPT_ARGS[@]}"
 )
@@ -149,14 +150,25 @@ if [[ "${RUN_NSYS}" == "1" ]]; then
     echo "Running Nsight Systems..."
 
     if command -v nsys > /dev/null 2>&1; then
-        nsys profile \
-            --trace=cuda,nvtx,osrt,cudnn \
-            --cuda-memory-usage=true \
-            --output="${NVIDIA_PROFILE_DIR}/${RUN_TAG}_nsys_benchmark" \
-            --force-overwrite=true \
-            --stats=true \
-            --python-sampling=true \
-            "${NSYS_BENCH_CMD[@]}"
+        set +e
+            nsys profile \
+                -t cuda,nvtx \
+                -o "${NVIDIA_PROFILE_DIR}/${RUN_TAG}_nsys_benchmark" \
+                -f true \
+                --sample=none \
+                --cpuctxsw=none \
+                --stats=false \
+                -- "${NSYS_BENCH_CMD[@]}" \
+                > "${NVIDIA_PROFILE_DIR}/${RUN_TAG}_nsys_stdout.txt" \
+                2> "${NVIDIA_PROFILE_DIR}/${RUN_TAG}_nsys_stderr.txt"
+            rc=$?
+            set -e
+
+            if [ "$rc" -ne 0 ]; then
+                echo "ERROR: nsys profile failed with exit code ${rc}"
+                echo "stderr:"
+                cat "${NVIDIA_PROFILE_DIR}/${RUN_TAG}_nsys_stderr.txt" || true
+            fi
 
         echo ""
         echo "Nsight Systems report:"
