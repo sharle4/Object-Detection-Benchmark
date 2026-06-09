@@ -24,8 +24,7 @@
 #     bash benchmark/run_nvidia_profilers_ort_trt.sh
 # ==============================================================================
 
-set -u
-set -o pipefail
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -66,7 +65,7 @@ NSYS_SKIP_MAP="${NSYS_SKIP_MAP:-1}"
 PREBUILD="${PREBUILD:-1}"
 
 # Lighter Nsight tracing. Add cudnn,cublas only if you really need them.
-NSYS_TRACE="${NSYS_TRACE:-cuda,nvtx,osrt}"
+NSYS_TRACE="${NSYS_TRACE:-cuda,nvtx}"
 
 # ------------------------------------------------------------------------------
 # Helpers
@@ -253,24 +252,28 @@ run_nsys_for_model() {
 
     export TMPDIR="${profile_dir}/tmp"
 
+    echo ""
+    echo "[nsys] actual nsys command:"
+    echo "nsys profile -t ${NSYS_TRACE} -o ${profile_base} -f true -- bash -lc \"${nsys_cmd}\""
+
     set +e
     nsys profile \
-        --trace="$NSYS_TRACE" \
-        --cuda-memory-usage=true \
-        --sample=none \
-        --cpuctxsw=none \
-        --stats=false \
-        --output="$profile_base" \
-        --force-overwrite=true \
-        bash -lc "$nsys_cmd" \
+        -t "$NSYS_TRACE" \
+        -o "$profile_base" \
+        -f true \
+        -- bash -lc "$nsys_cmd" \
         > "${profile_dir}/nsys_stdout.txt" \
         2> "${profile_dir}/nsys_stderr.txt"
     rc=$?
     set -e
 
     if [ "$rc" -ne 0 ]; then
-        echo "[nsys] WARNING: nsys profile returned non-zero exit code ${rc} for ${model}."
-        echo "[nsys] Check: ${profile_dir}/nsys_stderr.txt"
+        echo "[nsys] ERROR: nsys profile failed with exit code ${rc} for ${model}."
+        echo "[nsys] stderr:"
+        cat "${profile_dir}/nsys_stderr.txt" || true
+        echo ""
+        echo "[nsys] stdout:"
+        tail -n 80 "${profile_dir}/nsys_stdout.txt" || true
     fi
 
     # If nsys left only a qdstrm/qdstream file, try manual import.
@@ -324,7 +327,7 @@ run_nsys_for_model() {
     echo "[nsys] Generating text stats..."
     set +e
     nsys stats \
-        --report cudaapisum,gpukernsum,gputrace,osrtsum \
+        -r cudaapisum,gpukernsum,gputrace,osrtsum \
         "${profile_base}.nsys-rep" \
         > "${profile_dir}/nsys_stats.txt" \
         2> "${profile_dir}/nsys_stats_stderr.txt"
@@ -371,6 +374,20 @@ echo "Models         : ${NSYS_MODELS}"
 echo "=============================================="
 
 command -v nsys >/dev/null 2>&1 || die "nsys not found on PATH. Install/load Nsight Systems first."
+echo "[check] Nsight Systems version:"
+nsys --version || true
+
+echo "[check] ONNX Runtime providers:"
+python - <<'PY'
+import onnxruntime as ort
+providers = ort.get_available_providers()
+print(providers)
+if "TensorrtExecutionProvider" not in providers:
+    raise SystemExit(
+        "ERROR: TensorrtExecutionProvider is not available. "
+        "Your ORT/TensorRT run will fail. Install/use onnxruntime-gpu with TensorRT libraries visible."
+    )
+PY
 
 require_file_or_dir "$COCO_IMAGES_DIR" "COCO val2017 image directory"
 require_file_or_dir "$ANN_FILE" "COCO annotation file"
