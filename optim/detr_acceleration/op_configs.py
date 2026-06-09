@@ -3,8 +3,10 @@
 Single source of truth for what each optimization config *does*: both the
 whole-model matrix (run_matrix.py) and the per-op delta harness
 (profile_ops.py) import build_config_model from here, so "+amp means
-AutocastWrapper fp16" is defined once. Future techniques (#3 MSDA,
-#4 torch.compile, #5 CUDA graphs) each add ONE branch below.
+AutocastWrapper fp16" is defined once. Per-config techniques add ONE branch
+below (#1 convbn, #2 amp, #4 torch.compile have; #5 CUDA graphs will). #3 MSDA
+is deliberately NOT here - it's a global build-time kernel gate, not a
+per-instance transform, so it lives in verify_msda.py (see msda_kernel.py).
 
 It also owns get_input (the fixed 640x640 benchmark image), so the whole-model
 matrix and the per-op harness provably measure the IDENTICAL input - if the

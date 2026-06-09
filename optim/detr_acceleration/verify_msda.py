@@ -42,7 +42,6 @@ def main(argv) -> int:
     from optim.detr_acceleration.msda_kernel import (
         ensure_ninja, kernel_is_active, ninja_available,
     )
-    from optim.detr_acceleration.op_configs import get_input
 
     if "--ensure-ninja" in argv:
         print(f"[msda] ninja before: {ninja_available()}")
@@ -56,7 +55,20 @@ def main(argv) -> int:
 
     load = importlib.import_module(f"models.detr.{MODEL}.load").load_model
     model = load()
-    x, src = get_input()
+    # Use the Part-1 protocol input (get_fixed_image, ~800x1067) - NOT the 640x640
+    # op_configs.get_input - so the speedup vs the Part-1 fallback CSV is
+    # apples-to-apples (same input). The matrix/other verifiers use 640x640; this
+    # one matches Part-1 because the fallback number it compares against is at 800x1067.
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    try:
+        from utils.coco_loader import get_fixed_image
+
+        x = get_fixed_image().to(dev)
+        src = "get_fixed_image (Part-1 protocol input, ~800x1067)"
+    except Exception as e:  # noqa: BLE001
+        print(f"[input] get_fixed_image unavailable ({e!r}); random 1x3x800x1067")
+        x = torch.randn(1, 3, 800, 1067, device=dev)
+        src = "random 1x3x800x1067"
     print(f"[input] {src}  shape={tuple(x.shape)}")
 
     from utils.loop_bench import benchmark_inference
@@ -72,8 +84,10 @@ def main(argv) -> int:
     fb = _part1_fallback_ms()
     if fb:
         sp = fb / lat["mean_ms"] if lat["mean_ms"] else float("nan")
-        print(f"  Part-1 fallback baseline: {fb:.1f}ms  ->  {sp:.2f}x "
-              f"({'kernel active' if active else 'no kernel speedup detected'})")
+        label = {True: "kernel active", False: "no kernel speedup detected",
+                 None: "path unknown"}[active]
+        print(f"  Part-1 fallback baseline ({fb:.1f}ms, same ~800x1067 input)  ->  "
+              f"{sp:.2f}x  ({label})")
         if active is False:
             print("  NOTE: kernel not active - run with --ensure-ninja in a FRESH runtime "
                   "(before any Deformable load) to build it.")
