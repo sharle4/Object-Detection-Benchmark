@@ -115,10 +115,10 @@ def apply_selective_autocast(model, paths: Optional[List[str]] = None, *,
         orig = module.forward
 
         @functools.wraps(orig)
-        def wrapped(*args, _orig=orig, **kwargs):
+        def wrapped(*args, _orig=orig, _dtype=dtype, **kwargs):
             if not torch.cuda.is_available():
                 return _orig(*args, **kwargs)
-            with torch.autocast(device_type="cuda", dtype=dtype):
+            with torch.autocast(device_type="cuda", dtype=_dtype):
                 out = _orig(*args, **kwargs)
             return _cast_floats(out, torch.float32)
 
