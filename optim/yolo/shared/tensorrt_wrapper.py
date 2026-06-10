@@ -306,7 +306,12 @@ class TensorRTWrapper(nn.Module):
                 errs = "; ".join(str(parser.get_error(i)) for i in range(parser.num_errors))
                 raise RuntimeError(f"ONNX parse failed: {errs}")
 
-            config = builder.create_config()
+            # The builder-config factory is `create_builder_config()` on EVERY TensorRT
+            # Python release (7/8/10) -- there is no `create_config()`. Using the wrong
+            # name raised AttributeError here and aborted every ONNX-fallback engine
+            # build (the torch_tensorrt path already fails on YOLOX/YOLOv7's in-forward
+            # attribute mutation, so this fallback is the ONLY path that can succeed).
+            config = builder.create_builder_config()
             # set_memory_pool_limit (TRT 8.4+); fall back to the deprecated attr if absent.
             try:
                 config.set_memory_pool_limit(
