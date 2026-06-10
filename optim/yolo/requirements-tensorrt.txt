@@ -9,6 +9,17 @@
 # torch-tensorrt MUST match the installed torch minor (2.4.x) — a mismatch is the
 # single most common cause of a hard import/ABI failure. Do not bump torch.
 #
+# !! WARNING — this install can BREAK the baseline/protocol benches !!
+# pip may pull a different torch (e.g. 2.4.0) to satisfy torch-tensorrt, leaving
+# torchvision==0.19.1 ABI-mismatched. Every bench.py then dies with:
+#   RuntimeError: operator torchvision::nms does not exist
+# Run this ONLY in a session dedicated to the optimization phase, and RESTART the
+# runtime afterwards. To get the benches working again, restore the pinned pair:
+#   !pip install -q torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
+# then Runtime > Restart session. (If torch-tensorrt 2.4.0 hard-requires torch==2.4.0,
+# the consistent TRT-phase set is torch==2.4.0 + torchvision==0.19.0 + torch-tensorrt
+# ==2.4.0 — keep that separate from the 2.4.1/0.19.1 baseline environment.)
+#
 #   onnxruntime  -> ALREADY installed by notebook 05 pip cell a6c3eff5 (not repeated here)
 #
 # torch-tensorrt 2.4.0 is built against torch 2.4 / CUDA 12.1 and transitively pulls in

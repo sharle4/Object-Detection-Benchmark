@@ -293,40 +293,48 @@ class TensorRTWrapper(nn.Module):
 
         cache_dir = self.cache_path.parent if self.cache_path else Path(".")
         onnx_path = cache_dir / "_export_tmp.onnx"
-        self._export_onnx(source_model, onnx_path)
-
-        logger = trt.Logger(trt.Logger.WARNING)
-        builder = trt.Builder(logger)
-        network = builder.create_network(
-            1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH)
-        )
-        parser = trt.OnnxParser(network, logger)
-        if not parser.parse(onnx_path.read_bytes()):
-            errs = "; ".join(str(parser.get_error(i)) for i in range(parser.num_errors))
-            raise RuntimeError(f"ONNX parse failed: {errs}")
-
-        config = builder.create_config()
-        # set_memory_pool_limit (TRT 8.4+); fall back to the deprecated attr if absent.
         try:
-            config.set_memory_pool_limit(
-                trt.MemoryPoolType.WORKSPACE, self.workspace_size_gb * (1 << 30)
+            self._export_onnx(source_model, onnx_path)
+
+            logger = trt.Logger(trt.Logger.WARNING)
+            builder = trt.Builder(logger)
+            network = builder.create_network(
+                1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH)
             )
-        except AttributeError:  # very old TRT
-            config.max_workspace_size = self.workspace_size_gb * (1 << 30)
-        if self.precision == "fp16" and builder.platform_has_fast_fp16:
-            config.set_flag(trt.BuilderFlag.FP16)
+            parser = trt.OnnxParser(network, logger)
+            if not parser.parse(onnx_path.read_bytes()):
+                errs = "; ".join(str(parser.get_error(i)) for i in range(parser.num_errors))
+                raise RuntimeError(f"ONNX parse failed: {errs}")
 
-        # build_serialized_network (TRT 8.x+) returns the serialized engine directly.
-        serialized = builder.build_serialized_network(network, config)
-        if serialized is None:
-            raise RuntimeError("TensorRT build_serialized_network returned None")
-        runtime = trt.Runtime(logger)
-        self._engine = runtime.deserialize_cuda_engine(serialized)
-        self._context = self._engine.create_execution_context()
-        try:
-            onnx_path.unlink()  # the .onnx is a build intermediate, not a deliverable
-        except OSError:
-            pass
+            config = builder.create_config()
+            # set_memory_pool_limit (TRT 8.4+); fall back to the deprecated attr if absent.
+            try:
+                config.set_memory_pool_limit(
+                    trt.MemoryPoolType.WORKSPACE, self.workspace_size_gb * (1 << 30)
+                )
+            except AttributeError:  # very old TRT
+                config.max_workspace_size = self.workspace_size_gb * (1 << 30)
+            if self.precision == "fp16" and builder.platform_has_fast_fp16:
+                config.set_flag(trt.BuilderFlag.FP16)
+
+            # build_serialized_network (TRT 8.x+) returns the serialized engine directly.
+            serialized = builder.build_serialized_network(network, config)
+            if serialized is None:
+                raise RuntimeError("TensorRT build_serialized_network returned None")
+            runtime = trt.Runtime(logger)
+            self._engine = runtime.deserialize_cuda_engine(serialized)
+            self._context = self._engine.create_execution_context()
+        finally:
+            # The ONNX (+ any *.onnx.data external-data sidecar) is a build
+            # intermediate, never a deliverable -> always remove it, even if the build
+            # above raised. Otherwise a failed export/parse (e.g. DAMO's in-forward NMS
+            # blocking export) leaves a fat .onnx in results/yolo/optimized/<model>/,
+            # which then bloats the deliverable zip.
+            for stale in cache_dir.glob("_export_tmp.onnx*"):
+                try:
+                    stale.unlink()
+                except OSError:
+                    pass
 
     # --------------------------------------------------------------- inference
     def _run_engine(self, x: torch.Tensor):
