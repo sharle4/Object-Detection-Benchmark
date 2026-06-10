@@ -30,6 +30,7 @@ KNOWN_CONFIGS = [
     "baseline", "+convbn", "+amp", "+convbn+amp",
     "+amp-backbone", "+convbn+amp-backbone",
     "+cudnnbench", "+convbn+cudnnbench",
+    "+chlast+amp-backbone",
     "+compile", "+compile+amp",
 ]
 
@@ -79,6 +80,10 @@ def build_config_model(model_name: str, config: str, x):
         scoped_module_paths,
     )
     from optim.detr_acceleration.cudnn_benchmark import wrap_cudnn_benchmark
+    from optim.detr_acceleration.channels_last import (
+        apply_channels_last,
+        wrap_channels_last_input,
+    )
     from optim.detr_acceleration.torch_compile import compile_model
 
     load = _loader(model_name)
@@ -136,6 +141,17 @@ def build_config_model(model_name: str, config: str, x):
         return wrap_cudnn_benchmark(m), "fp32", (
             "conv+frozenbn fold + cudnn.benchmark"
         ), f"folded {n} pairs; benchmark-mode re-autotunes the folded convs"
+
+    if config == "+chlast+amp-backbone":
+        paths = scoped_module_paths(type(m).__name__)
+        apply_selective_autocast(m, paths)
+        apply_channels_last(m)
+        return wrap_channels_last_input(m), "fp16-autocast(scoped)", (
+            "channels_last + backbone-scoped amp"
+        ), (
+            f"NHWC weights+input; autocast only {'+'.join(paths)} "
+            "(delta vs +amp-backbone isolates the layout effect)"
+        )
 
     if config == "+compile":
         return compile_model(m), "fp32", "torch.compile reduce-overhead", (
