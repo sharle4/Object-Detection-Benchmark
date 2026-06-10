@@ -29,6 +29,7 @@ DEFAULT_MODELS = [
 KNOWN_CONFIGS = [
     "baseline", "+convbn", "+amp", "+convbn+amp",
     "+amp-backbone", "+convbn+amp-backbone",
+    "+cudnnbench", "+convbn+cudnnbench",
     "+compile", "+compile+amp",
 ]
 
@@ -77,6 +78,7 @@ def build_config_model(model_name: str, config: str, x):
         apply_selective_autocast,
         scoped_module_paths,
     )
+    from optim.detr_acceleration.cudnn_benchmark import wrap_cudnn_benchmark
     from optim.detr_acceleration.torch_compile import compile_model
 
     load = _loader(model_name)
@@ -122,6 +124,18 @@ def build_config_model(model_name: str, config: str, x):
         return m, "fp16-autocast(scoped)", (
             "conv+frozenbn fold + backbone-scoped amp"
         ), f"folded {n} pairs, then autocast only {'+'.join(paths)} (superfast minus head-compile)"
+
+    if config == "+cudnnbench":
+        return wrap_cudnn_benchmark(m), "fp32", "cudnn.benchmark scope", (
+            "cudnn autotune, fixed shapes; flag scoped to forward, restored after"
+        )
+
+    if config == "+convbn+cudnnbench":
+        fuse_conv_frozen_bn(m, sample_input=x, atol=1e-4, rtol=1e-3)
+        n = getattr(m, "_convbn_folded_pairs", "?")
+        return wrap_cudnn_benchmark(m), "fp32", (
+            "conv+frozenbn fold + cudnn.benchmark"
+        ), f"folded {n} pairs; benchmark-mode re-autotunes the folded convs"
 
     if config == "+compile":
         return compile_model(m), "fp32", "torch.compile reduce-overhead", (

@@ -160,6 +160,7 @@ RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"
 PROFILED_CONFIGS = [
     "+convbn", "+amp", "+convbn+amp",
     "+amp-backbone", "+convbn+amp-backbone",
+    "+cudnnbench", "+convbn+cudnnbench",
     "+compile", "+compile+amp",
 ]
 PROFILE_WARMUP = 10

@@ -47,6 +47,7 @@ COLUMNS = [
 BASE_CONFIGS = [
     "baseline", "+convbn", "+amp", "+convbn+amp",
     "+amp-backbone", "+convbn+amp-backbone",
+    "+cudnnbench", "+convbn+cudnnbench",
     "+compile", "+compile+amp",
 ]
 
