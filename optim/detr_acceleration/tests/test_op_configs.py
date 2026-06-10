@@ -1,0 +1,21 @@
+"""Local drift guard: the two tools' config lists stay within KNOWN_CONFIGS.
+
+Runs with no torch (op_configs / run_matrix / profile_ops import torch lazily).
+"""
+from optim.detr_acceleration.op_configs import KNOWN_CONFIGS
+from optim.detr_acceleration.profile_ops import PROFILED_CONFIGS
+from optim.detr_acceleration.run_matrix import BASE_CONFIGS
+
+
+def test_base_configs_are_known():
+    assert set(BASE_CONFIGS) <= set(KNOWN_CONFIGS)
+
+
+def test_profiled_configs_are_known_and_skip_baseline():
+    assert set(PROFILED_CONFIGS) <= set(KNOWN_CONFIGS)
+    assert "baseline" not in PROFILED_CONFIGS
+
+
+def test_no_duplicate_configs():
+    for lst in (KNOWN_CONFIGS, BASE_CONFIGS, PROFILED_CONFIGS):
+        assert len(lst) == len(set(lst))

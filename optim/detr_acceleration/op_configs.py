@@ -4,7 +4,7 @@ Single source of truth for what each optimization config *does*: both the
 whole-model matrix (run_matrix.py) and the per-op delta harness
 (profile_ops.py) import build_config_model from here, so "+amp means
 AutocastWrapper fp16" is defined once. Per-config techniques add ONE branch
-below (#1 convbn, #2 amp, #4 torch.compile have; #5 CUDA graphs will). #3 MSDA
+below (#1 convbn, #2 amp, #4 torch.compile, #5 amp-backbone have). #3 MSDA
 is deliberately NOT here - it's a global build-time kernel gate, not a
 per-instance transform, so it lives in verify_msda.py (see msda_kernel.py).
 
@@ -21,6 +21,15 @@ from typing import Callable
 
 DEFAULT_MODELS = [
     "detr_r50", "conditional_detr_r50", "dab_detr_r50", "deformable_detr_r50",
+]
+
+# Every config string build_config_model understands, in canonical matrix
+# order. Torch-free so the local drift-guard test (test_op_configs.py) can
+# assert run_matrix.BASE_CONFIGS / profile_ops.PROFILED_CONFIGS stay in sync.
+KNOWN_CONFIGS = [
+    "baseline", "+convbn", "+amp", "+convbn+amp",
+    "+amp-backbone", "+convbn+amp-backbone",
+    "+compile", "+compile+amp",
 ]
 
 
@@ -64,6 +73,10 @@ def build_config_model(model_name: str, config: str, x):
     import torch  # noqa: F401
     from optim.detr_acceleration.amp_fp16 import AutocastWrapper
     from optim.detr_acceleration.conv_bn_fold import fuse_conv_frozen_bn
+    from optim.detr_acceleration.selective_amp import (
+        apply_selective_autocast,
+        scoped_module_paths,
+    )
     from optim.detr_acceleration.torch_compile import compile_model
 
     load = _loader(model_name)
@@ -92,6 +105,23 @@ def build_config_model(model_name: str, config: str, x):
         return AutocastWrapper(m, dtype=torch.float16), "fp16-autocast", (
             "conv+frozenbn fold + amp autocast"
         ), f"folded {n} pairs, then autocast (stacked)"
+
+    if config == "+amp-backbone":
+        paths = scoped_module_paths(type(m).__name__)
+        apply_selective_autocast(m, paths)
+        return m, "fp16-autocast(scoped)", "backbone-scoped amp", (
+            f"autocast only {'+'.join(paths)}; head fp32 (keeps the "
+            "Conv2d/encoder-GEMM win, drops the bs=1 head-Linear regression)"
+        )
+
+    if config == "+convbn+amp-backbone":
+        fuse_conv_frozen_bn(m, sample_input=x, atol=1e-4, rtol=1e-3)
+        n = getattr(m, "_convbn_folded_pairs", "?")
+        paths = scoped_module_paths(type(m).__name__)
+        apply_selective_autocast(m, paths)
+        return m, "fp16-autocast(scoped)", (
+            "conv+frozenbn fold + backbone-scoped amp"
+        ), f"folded {n} pairs, then autocast only {'+'.join(paths)} (superfast minus head-compile)"
 
     if config == "+compile":
         return compile_model(m), "fp32", "torch.compile reduce-overhead", (

@@ -157,7 +157,11 @@ def rank_leaderboard(rows: List[dict]) -> str:
 
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"
-PROFILED_CONFIGS = ["+convbn", "+amp", "+convbn+amp", "+compile", "+compile+amp"]
+PROFILED_CONFIGS = [
+    "+convbn", "+amp", "+convbn+amp",
+    "+amp-backbone", "+convbn+amp-backbone",
+    "+compile", "+compile+amp",
+]
 PROFILE_WARMUP = 10
 PROFILE_ITERS = 30
 

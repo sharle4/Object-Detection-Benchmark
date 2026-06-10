@@ -44,7 +44,11 @@ COLUMNS = [
 # Configs applied to every model. Technique #3 (MSDA kernel) is intentionally
 # absent: it's a process-level build gate (global lazy kernel state), not a
 # per-config transform, so it's measured by verify_msda.py, not the matrix.
-BASE_CONFIGS = ["baseline", "+convbn", "+amp", "+convbn+amp", "+compile", "+compile+amp"]
+BASE_CONFIGS = [
+    "baseline", "+convbn", "+amp", "+convbn+amp",
+    "+amp-backbone", "+convbn+amp-backbone",
+    "+compile", "+compile+amp",
+]
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"
 PART1_BASELINE_CSV = (
