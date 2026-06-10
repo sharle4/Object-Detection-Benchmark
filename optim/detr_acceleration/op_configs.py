@@ -32,6 +32,7 @@ KNOWN_CONFIGS = [
     "+cudnnbench", "+convbn+cudnnbench",
     "+chlast+amp-backbone",
     "+compile", "+compile+amp",
+    "+superfast",
 ]
 
 
@@ -85,6 +86,7 @@ def build_config_model(model_name: str, config: str, x):
         wrap_channels_last_input,
     )
     from optim.detr_acceleration.torch_compile import compile_model
+    from optim.detr_acceleration.superfast import apply_superfast
 
     load = _loader(model_name)
     m = load()
@@ -163,5 +165,11 @@ def build_config_model(model_name: str, config: str, x):
         return AutocastWrapper(compile_model(m), dtype=torch.float16), "fp16-autocast", (
             "torch.compile reduce-overhead + amp autocast"
         ), "compiled graph run under fp16 autocast (stacked)"
+
+    if config == "+superfast":
+        bm, notes = apply_superfast(m, sample_input=x)
+        return bm, "fp16-autocast(scoped)", (
+            "superfast stack (convbn + amp-backbone + compile-head + cudnnbench)"
+        ), notes
 
     raise ValueError(f"unknown config: {config}")

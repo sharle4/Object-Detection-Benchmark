@@ -163,6 +163,7 @@ PROFILED_CONFIGS = [
     "+cudnnbench", "+convbn+cudnnbench",
     "+chlast+amp-backbone",
     "+compile", "+compile+amp",
+    "+superfast",
 ]
 PROFILE_WARMUP = 10
 PROFILE_ITERS = 30

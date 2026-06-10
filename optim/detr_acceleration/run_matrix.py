@@ -50,6 +50,7 @@ BASE_CONFIGS = [
     "+cudnnbench", "+convbn+cudnnbench",
     "+chlast+amp-backbone",
     "+compile", "+compile+amp",
+    "+superfast",
 ]
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"
@@ -188,7 +189,12 @@ def run(models: List[str]) -> List[dict]:
                 lat = benchmark_inference(bm, x, n_warmup=50, n_iters=1000)
                 if config == "baseline" and model_name in part1:
                     notes += f"; Part1 CSV mean={part1[model_name]:.1f}ms (xref)"
-                backend = "inductor" if "+compile" in config else "eager"
+                if "+compile" in config:
+                    backend = "inductor"
+                elif config == "+superfast":
+                    backend = "mixed"  # eager amp backbone + inductor head
+                else:
+                    backend = "eager"
                 rows.append(make_row(
                     model_name, config, precision=precision, optimization=optimization,
                     backend=backend, lat=lat, mAP="", notes=notes,
