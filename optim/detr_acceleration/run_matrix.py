@@ -5,11 +5,11 @@ warmup + 1000 timed iters, torch.cuda.Event) on each config and writes:
   - results/optim/detr_acceleration_matrix.csv  (one row per model x config)
   - results/optim/detr_acceleration_summary.md  (per-model prose for the prof)
 
-Configs (latency-only by default; mAP is a separate, slower pass):
-  baseline       - unmodified fp32 (measured in-session, see note below)
-  +convbn        - Conv+FrozenBN folded (technique #1, exact)
-  +amp           - FP16 autocast (technique #2)
-  +convbn+amp    - both stacked
+Configs (latency-only by default; mAP is a separate, slower pass): see
+BASE_CONFIGS below / op_configs.KNOWN_CONFIGS — baseline fp32 (measured
+in-session, see note below) plus the per-technique configs (#1 convbn, #2 amp,
+#4 compile, #5 amp-backbone, #6 cudnnbench, #7 chlast, #8 superfast) and their
+stacks. op_configs.build_config_model is the single source of truth.
 
 Baseline note: the team spec says "reuse the baseline CSV, never re-measure",
 but measured cross-session baseline drift is ~12 ms (e.g. detr 84.9 vs 96.5 ms
