@@ -1,39 +1,30 @@
 # Extra dependencies for the TensorRT FP16 optimization stage (optim/yolo/).
 #
-# This is the "separate requirements file" referenced by requirements-optim-yolo.txt:
-# TensorRT is intentionally NOT pulled in by the core S3 phase (Conv+BN fusion / AMP /
-# CUDA Graphs / torch.compile), which is pure-PyTorch. Install these ONLY when you
-# want the tensorrt_fp16 stage.
+# TensorRT is intentionally NOT pulled in by the core S3 phase (Conv+BN fusion /
+# AMP / CUDA Graphs / torch.compile), which is pure-PyTorch. Install these ONLY
+# when you want the tensorrt_fp16 stage.
 #
-# Environment (Colab T4): torch==2.4.1, torchvision==0.19.1, CUDA 12.1, Python 3.12.
-# torch-tensorrt MUST match the installed torch minor (2.4.x) — a mismatch is the
-# single most common cause of a hard import/ABI failure. Do not bump torch.
+# Environment (Colab T4): torch==2.4.1, torchvision==0.19.1, CUDA 12.x, Python 3.12.
 #
-# !! WARNING — this install can BREAK the baseline/protocol benches !!
-# pip may pull a different torch (e.g. 2.4.0) to satisfy torch-tensorrt, leaving
-# torchvision==0.19.1 ABI-mismatched. Every bench.py then dies with:
-#   RuntimeError: operator torchvision::nms does not exist
-# Run this ONLY in a session dedicated to the optimization phase, and RESTART the
-# runtime afterwards. To get the benches working again, restore the pinned pair:
-#   !pip install -q torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
-# then Runtime > Restart session. (If torch-tensorrt 2.4.0 hard-requires torch==2.4.0,
-# the consistent TRT-phase set is torch==2.4.0 + torchvision==0.19.0 + torch-tensorrt
-# ==2.4.0 — keep that separate from the 2.4.1/0.19.1 baseline environment.)
+# We install the STANDALONE `tensorrt` runtime, NOT `torch-tensorrt`. This matters:
+#   * The standalone tensorrt wheel has NO torch dependency, so it leaves
+#     torch==2.4.1 / torchvision==0.19.1 untouched -- the benches keep importing
+#     (no `operator torchvision::nms does not exist`) and NO runtime restart is
+#     needed after installing it.
+#   * optim.yolo.run_all_optimizations runs each model in a fresh `python`
+#     subprocess, which picks up the freshly-installed tensorrt automatically.
+#   * tensorrt_wrapper.py's ONNX -> tensorrt path is the only one that actually
+#     builds an engine for these models (the torch_tensorrt dynamo path fails on
+#     YOLOX / YOLOv7's in-forward attribute mutation). So torch-tensorrt would add
+#     the torch-ABI breakage risk for zero benefit -- we deliberately skip it.
 #
-#   onnxruntime  -> ALREADY installed by notebook 05 pip cell a6c3eff5 (not repeated here)
-#
-# torch-tensorrt 2.4.0 is built against torch 2.4 / CUDA 12.1 and transitively pulls in
-# the matching `tensorrt` (10.x) runtime. `onnx` is the exporter/IR package used by the
-# wrapper's ONNX fallback path (torch.onnx.export itself ships with torch, but the
-# tensorrt OnnxParser + any model.onnx round-trip want the package present).
-torch-tensorrt==2.4.0
+# `onnx` is the IR package used by torch.onnx.export + TensorRT's OnnxParser in the
+# wrapper's ONNX fallback path. onnxruntime is already installed by notebook 05 setup.
+tensorrt>=10.0.0
 onnx>=1.16.0
 
-# Install on Colab (the cu121 index is where the torch-2.4 build of torch-tensorrt lives):
-#   !pip install -r optim/yolo/requirements-tensorrt.txt \
-#       --extra-index-url https://download.pytorch.org/whl/cu121
+# Install on Colab (the nvidia index hosts the CUDA-matched tensorrt sub-wheels):
+#   !pip install -q tensorrt onnx --extra-index-url https://pypi.nvidia.com
 #
-# If torch-tensorrt resolution fails on the runtime, the wrapper falls back to building
-# the engine straight from ONNX via the standalone `tensorrt` Python API; in that case
-# install `tensorrt` explicitly instead:
-#   !pip install onnx tensorrt --extra-index-url https://download.pytorch.org/whl/cu121
+# Then just run `python -m optim.yolo.run_all_optimizations` -- no restart, because
+# that runs in a fresh subprocess and tensorrt never entered the notebook kernel.
