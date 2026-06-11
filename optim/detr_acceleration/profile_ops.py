@@ -161,8 +161,8 @@ PROFILED_CONFIGS = [
     "+convbn", "+amp", "+convbn+amp",
     "+amp-backbone", "+convbn+amp-backbone",
     "+cudnnbench", "+convbn+cudnnbench",
-    "+chlast+amp-backbone",
-    "+compile", "+compile+amp",
+    "+chlast+amp-backbone", "+convbn+chlast+amp-backbone",
+    "+compile", "+compile+amp", "+compile+amp-backbone",
     "+superfast",
 ]
 PROFILE_WARMUP = 10

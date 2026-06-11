@@ -30,8 +30,8 @@ KNOWN_CONFIGS = [
     "baseline", "+convbn", "+amp", "+convbn+amp",
     "+amp-backbone", "+convbn+amp-backbone",
     "+cudnnbench", "+convbn+cudnnbench",
-    "+chlast+amp-backbone",
-    "+compile", "+compile+amp",
+    "+chlast+amp-backbone", "+convbn+chlast+amp-backbone",
+    "+compile", "+compile+amp", "+compile+amp-backbone",
     "+superfast",
 ]
 
@@ -87,6 +87,15 @@ def build_config_model(model_name: str, config: str, x):
     )
     from optim.detr_acceleration.torch_compile import compile_model
     from optim.detr_acceleration.superfast import apply_superfast
+
+    # Reset dynamo/inductor state so a failed compiled config can't poison the
+    # rest of the matrix: the first T4 matrix run showed one +superfast
+    # CUDA-graph RuntimeError turning EVERY later +compile cell (all models)
+    # into a bare AssertionError in the same process. Best-effort.
+    try:
+        torch._dynamo.reset()
+    except Exception:  # noqa: BLE001
+        pass
 
     load = _loader(model_name)
     m = load()
@@ -155,6 +164,19 @@ def build_config_model(model_name: str, config: str, x):
             "(delta vs +amp-backbone isolates the layout effect)"
         )
 
+    if config == "+convbn+chlast+amp-backbone":
+        fuse_conv_frozen_bn(m, sample_input=x, atol=1e-4, rtol=1e-3)
+        n = getattr(m, "_convbn_folded_pairs", "?")
+        paths = scoped_module_paths(type(m).__name__)
+        apply_selective_autocast(m, paths)
+        apply_channels_last(m)
+        return wrap_channels_last_input(m), "fp16-autocast(scoped)", (
+            "conv+frozenbn fold + channels_last + backbone-scoped amp"
+        ), (
+            f"folded {n} pairs; NHWC weights+input; autocast only {'+'.join(paths)} "
+            "(best-eager candidate from the first matrix run)"
+        )
+
     if config == "+compile":
         return compile_model(m), "fp32", "torch.compile reduce-overhead", (
             "torch.compile(mode=reduce-overhead, fullgraph=False, dynamic=False); "
@@ -165,6 +187,16 @@ def build_config_model(model_name: str, config: str, x):
         return AutocastWrapper(compile_model(m), dtype=torch.float16), "fp16-autocast", (
             "torch.compile reduce-overhead + amp autocast"
         ), "compiled graph run under fp16 autocast (stacked)"
+
+    if config == "+compile+amp-backbone":
+        paths = scoped_module_paths(type(m).__name__)
+        apply_selective_autocast(m, paths)
+        return compile_model(m), "fp16-autocast(scoped)", (
+            "torch.compile reduce-overhead + backbone-scoped amp"
+        ), (
+            f"whole-model compile over the scoped-amp model (autocast {'+'.join(paths)}, "
+            "head fp32); targets cond/dab where blunt +compile+amp drags the fp16 head"
+        )
 
     if config == "+superfast":
         bm, notes = apply_superfast(m, sample_input=x)

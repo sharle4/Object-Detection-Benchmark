@@ -7,10 +7,18 @@ measured winner instead of one blunt config:
   1. conv+FrozenBN fold (#1) — removes ~13.5 ms of FrozenBN everywhere,
   2. backbone-scoped FP16 autocast (#5; + encoder on Deformable) — keeps AMP's
      Conv2d / encoder-GEMM wins, avoids the bs=1 head-Linear regression,
-  3. torch.compile (reduce-overhead, FP32) on the transformer head — the
-     kernel-launch-bound part where compile wins (#4 finding); the head stays
-     FP32 because compile does NOT rescue AMP's cast overhead there,
-  4. cudnn.benchmark scope (#6) — re-autotunes the folded convs.
+  3. torch.compile (mode="default", FP32) on the transformer head — the part
+     where compile wins (#4 finding); the head stays FP32 because compile does
+     NOT rescue AMP's cast overhead there. mode is "default", NOT
+     "reduce-overhead": the first T4 matrix run showed that two SEPARATELY
+     compiled reduce-overhead submodules (encoder + decoder, each with HF
+     graph breaks) clash in their CUDA-graph step bookkeeping and crash with
+     "accessing tensor output of CUDAGraphs that has been overwritten by a
+     subsequent run". mode="default" keeps the fusion wins without cudagraphs;
+     the full-cudagraph path is covered by whole-model +compile+amp /
+     +compile+amp-backbone,
+  4. cudnn.benchmark scope (#6) — re-autotunes the folded convs (wall-clock
+     measured ~no-op, kept for now: harmless and cheap).
 
 Per-model plan (pure helper superfast_plan, locally tested):
   detr/cond/dab: amp=[model.backbone], compile=[model.encoder, model.decoder]
@@ -67,11 +75,13 @@ def apply_superfast(model, *, sample_input):
     for path in plan["compile"]:
         parent_path, _, child = path.rpartition(".")
         parent = resolve_module(model, parent_path) if parent_path else model
-        setattr(parent, child, compile_model(getattr(parent, child)))
+        # mode="default": separately-compiled reduce-overhead submodules hit a
+        # CUDAGraphs buffer-overwrite RuntimeError on T4 (see module docstring).
+        setattr(parent, child, compile_model(getattr(parent, child), mode="default"))
 
     notes = (
         f"convbn folded {n} pairs + amp on {'+'.join(plan['amp'])} + "
-        f"compile(reduce-overhead, fp32) on {'+'.join(plan['compile'])} + "
+        f"compile(default, fp32) on {'+'.join(plan['compile'])} + "
         "cudnn.benchmark scope"
     )
     return wrap_cudnn_benchmark(model), notes
