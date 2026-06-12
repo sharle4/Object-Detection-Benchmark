@@ -298,9 +298,16 @@ class TensorRTWrapper(nn.Module):
 
             logger = trt.Logger(trt.Logger.WARNING)
             builder = trt.Builder(logger)
-            network = builder.create_network(
-                1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH)
-            )
+            # Network-creation flags differ by TensorRT major: TRT 7/8 need the
+            # EXPLICIT_BATCH flag to leave the (now-gone) implicit-batch mode; TRT 10
+            # removed implicit batch entirely (create_network() is explicit-batch
+            # already) and TRT 11 DROPPED EXPLICIT_BATCH from the enum -- so the old
+            # `1 << int(NetworkDefinitionCreationFlag.EXPLICIT_BATCH)` raised
+            # AttributeError on the Colab TRT-11 wheel and aborted every engine build.
+            # hasattr keeps it correct on TRT 8 / 10 / 11 alike.
+            ncf = trt.NetworkDefinitionCreationFlag
+            flags = (1 << int(ncf.EXPLICIT_BATCH)) if hasattr(ncf, "EXPLICIT_BATCH") else 0
+            network = builder.create_network(flags)
             parser = trt.OnnxParser(network, logger)
             if not parser.parse(onnx_path.read_bytes()):
                 errs = "; ".join(str(parser.get_error(i)) for i in range(parser.num_errors))
