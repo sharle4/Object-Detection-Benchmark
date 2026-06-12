@@ -4,11 +4,16 @@ Optimizations applied (in order):
   1. AMP FP16         — runs Conv2d/Linear in FP16 via torch.autocast.
                         Affected ops: cudnn_convolution -> uses Tensor Cores.
                         Library: torch.cuda.amp.autocast (torch.autocast)
-  2. torch.compile    — TorchInductor backend. Traces the forward into an FX
-                        graph and codegens fused Triton kernels, folding chains
-                        of adjacent elementwise ops (SiLU, add_, concat, slice)
-                        into single kernels — fewer launches, fewer memory
-                        round-trips for the feature maps between ops.
+  2. torch.compile    — TorchInductor. mode="reduce-overhead" (Inductor fusion +
+                        CUDA Graphs) first, falling back to "default" (fusion only)
+                        then eager. YOLOv7 is a FLAT nn.Sequential deploy graph:
+                        there is little for Inductor to FUSE, but a lot of per-kernel
+                        CPU launch overhead to REMOVE — so the win, if any, comes
+                        from reduce-overhead's CUDA Graphs collapsing the launch
+                        sequence into one replay, not from op fusion. reduce-overhead
+                        needs static shapes / no data-dependent control flow, which
+                        YOLOv7's anchor decode in the forward can break; the mode that
+                        actually landed is recorded as `compile_mode`.
                         Library: torch.compile(backend="inductor")
 
 NO Conv+BN fusion stage. YOLOv7's load.py already calls `model.fuse()`, which
@@ -39,6 +44,7 @@ from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
 from models.yolo.yolov7.load import MODEL_ID, load_model
 from models.yolo.yolov7.bench import yolov7_adapter
 from optim.yolo.shared import AMPWrapper
+from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
 from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
 
 OUT_NAME = "yolov7"
@@ -200,27 +206,23 @@ def main() -> dict:
     ))
     print(f"[amp_fp16]        {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS")
 
-    # ----- Stage 2: torch.compile (TorchInductor) ------------------------------
-    # Compile the AMP model so the autocast region is part of the traced graph.
-    # The 50 warmup iters in benchmark_inference absorb the one-time compilation.
-    final_model = amp_model
-    try:
-        compiled = torch.compile(amp_model, backend="inductor")
-        lat = benchmark_inference(compiled, x, n_warmup=50, n_iters=1000)
-        stages.append(_stage(
-            "torch_compile", "torch.compile(backend=inductor)",
-            "adjacent elementwise ops fused into single Triton kernels",
-            lat, note=_COMPILE_NOTE,
-        ))
-        final_model = compiled
-        print(f"[torch_compile]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS")
-    except Exception as e:  # noqa: BLE001 — keep AMP model as final on compile failure
-        stages.append(_stage(
-            "torch_compile", "torch.compile (FAILED)",
-            "compile failed; AMP model kept as final", lat,
-            compile_fallback_reason=repr(e),
-        ))
-        print(f"[torch_compile]   FAILED ({e!r}); keeping AMP model as final")
+    # ----- Stage 2: torch.compile (reduce-overhead -> default -> eager) --------
+    # Compile the AMP model so the autocast region is part of the traced graph. The
+    # 50 warmup iters in benchmark_inference absorb the one-time compilation. For
+    # this flat deploy graph the headline win is reduce-overhead's CUDA-graph launch-
+    # overhead collapse; if its capture fails (anchor decode -> dynamic shapes) the
+    # helper falls back to default (Inductor fusion only) then eager, and records the
+    # landed path in compile_mode.
+    handle, lat, mode_used, reason = attempt_compile(amp_model, x)
+    meta = compile_stage_meta(mode_used, reason)
+    stages.append(_stage(
+        "torch_compile", meta["opt_applied"], meta["elementary_op_changed"], lat,
+        compile_mode=meta["compile_mode"],
+        compile_fallback_reason=meta["compile_fallback_reason"],
+        note=_COMPILE_NOTE,
+    ))
+    final_model = handle
+    print(f"[torch_compile]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  (mode={mode_used})")
 
     # ----- mAP once on the fully optimized model -------------------------------
     mAP = _safe_map(final_model, ds, yolov7_adapter)

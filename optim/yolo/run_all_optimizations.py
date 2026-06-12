@@ -116,9 +116,11 @@ def _stage_ms(payload: dict, stage_name: str):
     return None
 
 
-def _amp_final_ms(payload: dict):
+def _native_final_ms(payload: dict):
     """mean_ms of the last optimized stage that is neither baseline nor TensorRT —
-    i.e. the S3 'final' model (AMP / CUDA-graphs / torch.compile, per model)."""
+    i.e. the PyTorch-native 'final' model. With the torch.compile stage now applied
+    to every model, this is normally the torch_compile row (it runs last before
+    TensorRT); it falls through to AMP / CUDA-graphs if compile was a no-op."""
     prev = [st for st in payload.get("optimizations", [])
             if st.get("stage") not in ("baseline", "tensorrt_fp16")]
     return prev[-1].get("mean_ms") if prev else None
@@ -144,15 +146,16 @@ def _print_summary(payloads: dict) -> None:
     print("\n" + "=" * 88)
     print("S3 + TensorRT latency summary  (T4, batch=1, mean ms)")
     print("=" * 88)
-    print(f"{'model':<13}{'base':>9}{'amp_fin':>9}{'trt_fp16':>10}   "
-          f"{'amp_sp':>6} {'trt_sp':>6}   trt_status")
+    print(f"{'model':<13}{'base':>9}{'native_fin':>11}{'trt_fp16':>10}   "
+          f"{'nat_sp':>6} {'trt_sp':>6}   trt_status")
     print("-" * 88)
     for m, p in payloads.items():
-        base, amp, trt = _stage_ms(p, "baseline"), _amp_final_ms(p), _stage_ms(p, "tensorrt_fp16")
-        print(f"{m:<13}{f(base):>9}{f(amp):>9}{f(trt):>10}   "
-              f"{sp(base, amp):>6} {sp(base, trt):>6}   {_trt_status(p)}")
+        base, nat, trt = _stage_ms(p, "baseline"), _native_final_ms(p), _stage_ms(p, "tensorrt_fp16")
+        print(f"{m:<13}{f(base):>9}{f(nat):>11}{f(trt):>10}   "
+              f"{sp(base, nat):>6} {sp(base, trt):>6}   {_trt_status(p)}")
     print("=" * 88)
-    print("amp_sp = baseline/amp_final ; trt_sp = baseline/trt_fp16  (higher = faster)")
+    print("native_fin = best PyTorch-native stage (normally torch.compile)")
+    print("nat_sp = baseline/native_fin ; trt_sp = baseline/trt_fp16  (higher = faster)")
 
 
 def main() -> None:

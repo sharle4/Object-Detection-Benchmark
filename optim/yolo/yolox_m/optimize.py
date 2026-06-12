@@ -8,12 +8,25 @@ Optimizations applied (in order):
   2. AMP FP16         — runs Conv2d/Linear in FP16 via torch.autocast.
                         Affected ops: cudnn_convolution -> uses Tensor Cores.
                         Library: torch.cuda.amp.autocast (torch.autocast)
-  3. CUDA Graphs      — YOLOX-m only. Captures the kernel-launch sequence.
+  3. CUDA Graphs      — YOLOX-m only. The MANUAL (explicit) approach: captures the
+                        kernel-launch sequence with torch.cuda.CUDAGraph directly.
                         Affected: CPU launch overhead (~22% -> ~0%).
                         Library: torch.cuda.CUDAGraph
                         Rationale: YOLOX-m has the highest CPU launch overhead of
                         the three YOLOX models, so graph capture gives it the
-                        largest relative gain.
+                        largest relative gain. NOTE: this manual capture historically
+                        FAILS on YOLOX-m (dynamic shapes / control flow in the head)
+                        and falls back to the AMP model — see the caveat below.
+  4. torch.compile    — The AUTOMATIC counterpart. mode="reduce-overhead" bundles
+                        Inductor op-fusion AND CUDA Graphs in one call; fallback to
+                        "default" (fusion only) then eager. The mode that actually
+                        landed is recorded as `compile_mode`, so this stage and the
+                        manual CUDA Graphs stage above never silently double-claim
+                        the same launch-overhead win: if the manual capture fails for
+                        a dynamic-shape reason, reduce-overhead's internal CUDA-graph
+                        capture hits the same wall and the JSON shows compile_mode
+                        dropping to "default" (Inductor fusion, no CUDA graphs).
+                        Library: torch.compile(backend="inductor")
 
 Hardware: NVIDIA T4. Batch=1. FP32 input -> optimized forward -> FP32 output.
 
@@ -40,6 +53,7 @@ from models.yolo.yolox_m.load import MODEL_ID, load_model
 from models.yolo.yolox_m.bench import yolox_adapter
 # Shared optimization bricks.
 from optim.yolo.shared import AMPWrapper, CUDAGraphWrapper, count_fused_pairs, fuse_conv_bn
+from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
 from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
 
 OUT_NAME = "yolox_m"
@@ -220,6 +234,24 @@ def main() -> dict:
             cuda_graph_fallback_reason=repr(e),
         ))
         print(f"[cuda_graphs]     FAILED ({e!r}); keeping AMP model as final")
+
+    # ----- Stage 4: torch.compile (automatic Inductor + CUDA Graphs) -----------
+    # The AUTOMATIC counterpart to the MANUAL CUDA Graphs stage above. Compile the
+    # AMP model (NOT the graph wrapper): mode="reduce-overhead" bundles Inductor
+    # op-fusion + CUDA Graphs in one call. If that capture fails for the same
+    # dynamic-shape reason the manual stage did, it falls back to "default" (fusion
+    # only) then eager. compile_mode records which mechanism actually landed, so this
+    # stage and the manual cuda_graphs stage never silently double-claim the launch-
+    # overhead win. The compiled model becomes `final_model` for the mAP measurement.
+    handle, lat, mode_used, reason = attempt_compile(amp_model, x)
+    meta = compile_stage_meta(mode_used, reason)
+    stages.append(_stage(
+        "torch_compile", meta["opt_applied"], meta["elementary_op_changed"], lat,
+        compile_mode=meta["compile_mode"],
+        compile_fallback_reason=meta["compile_fallback_reason"],
+    ))
+    final_model = handle
+    print(f"[torch_compile]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  (mode={mode_used})")
 
     # ----- mAP once on the fully optimized model -------------------------------
     mAP = _safe_map(final_model, ds, yolox_adapter)

@@ -8,11 +8,18 @@ Optimizations applied (in order):
   2. AMP FP16         — runs Conv2d/Linear in FP16 via torch.autocast.
                         Affected ops: cudnn_convolution -> uses Tensor Cores.
                         Library: torch.cuda.amp.autocast (torch.autocast)
+  3. torch.compile    — TorchInductor. mode="reduce-overhead" (Inductor fusion +
+                        CUDA Graphs) with fallback to "default" (fusion only) then
+                        eager. Applied to the AMP model so the autocast region is
+                        traced. The mode that actually landed is recorded as
+                        `compile_mode` (see optim/yolo/shared/compile_util.py).
+                        Library: torch.compile(backend="inductor")
 
-No CUDA Graphs: YOLOX-x's CPU launch overhead is only ~3.1% — it is almost
-entirely GPU-compute bound. At ~99M params the per-kernel launch cost is dwarfed
-by the conv compute, so Conv+BN fusion and (especially) FP16 Tensor-Core AMP are
-the highest-return optimizations.
+No manual CUDA Graphs stage: YOLOX-x's CPU launch overhead is only ~3.1% — it is
+almost entirely GPU-compute bound. At ~99M params the per-kernel launch cost is
+dwarfed by the conv compute, so Conv+BN fusion and (especially) FP16 Tensor-Core
+AMP are the highest-return optimizations; any CUDA-graph win is folded into
+torch.compile's reduce-overhead mode.
 
 Hardware: NVIDIA T4. Batch=1. FP32 input -> optimized forward -> FP32 output.
 
@@ -35,6 +42,7 @@ from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
 from models.yolo.yolox_x.load import MODEL_ID, load_model
 from models.yolo.yolox_x.bench import yolox_adapter
 from optim.yolo.shared import AMPWrapper, count_fused_pairs, fuse_conv_bn
+from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
 from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
 
 OUT_NAME = "yolox_x"
@@ -190,14 +198,29 @@ def main() -> dict:
     print(f"[conv_bn_fusion]  {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  ({n_pairs} pairs)")
 
     # ----- Stage 2: AMP FP16 ---------------------------------------------------
-    final_model = AMPWrapper(model)
-    lat = benchmark_inference(final_model, x, n_warmup=50, n_iters=1000)
+    amp_model = AMPWrapper(model)
+    lat = benchmark_inference(amp_model, x, n_warmup=50, n_iters=1000)
     stages.append(_stage(
         "amp_fp16", "torch.autocast(cuda, float16)",
         "cudnn_convolution dispatched to FP16 Tensor-Core kernels",
         lat,
     ))
     print(f"[amp_fp16]        {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS")
+
+    # ----- Stage 3: torch.compile (reduce-overhead -> default -> eager) --------
+    # Compile the AMP model so the FP16 autocast region is part of the traced graph.
+    # reduce-overhead adds CUDA Graphs (launch-overhead collapse); on a capture
+    # failure it falls back to default (Inductor fusion only), then eager. The mode
+    # that actually landed is recorded as compile_mode for the elementary-brick write-up.
+    handle, lat, mode_used, reason = attempt_compile(amp_model, x)
+    meta = compile_stage_meta(mode_used, reason)
+    stages.append(_stage(
+        "torch_compile", meta["opt_applied"], meta["elementary_op_changed"], lat,
+        compile_mode=meta["compile_mode"],
+        compile_fallback_reason=meta["compile_fallback_reason"],
+    ))
+    final_model = handle
+    print(f"[torch_compile]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  (mode={mode_used})")
 
     # ----- mAP once on the fully optimized model -------------------------------
     mAP = _safe_map(final_model, ds, yolox_adapter)

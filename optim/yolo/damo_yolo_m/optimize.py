@@ -1,14 +1,16 @@
 """DAMO-YOLO-M optimization pipeline — S3 phase.
 
 Optimizations applied (in order):
-  1. torch.compile    — TorchInductor backend, applied FIRST.
+  1. torch.compile    — TorchInductor (mode="reduce-overhead" -> "default" ->
+                        eager), applied FIRST.
                         Rationale: DAMO-YOLO's profile shows ~32.9% CPU launch
                         overhead and a large run-to-run variance (std ~5.30 ms),
                         both symptoms of a heterogeneous MAE-NAS (TinyNASL35)
                         backbone whose many differently-shaped kernels stall the
-                        CPU launcher. A static compiled graph (fused Triton
-                        kernels + scheduled launches) is the first-priority fix,
-                        before any precision change.
+                        CPU launcher. reduce-overhead's CUDA Graphs target exactly
+                        that launch overhead; if the in-forward GFL decode / NMS
+                        breaks capture it falls back to default (Inductor fusion)
+                        then eager. The landed path is recorded as `compile_mode`.
                         Library: torch.compile(backend="inductor")
   2. Conv+BN fusion   — folds BatchNorm into Conv weights algebraically on the
                         base model. Eliminates cudnn_batch_norm (the #2 kernel in
@@ -46,6 +48,7 @@ from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
 from models.yolo.damo_yolo_m.load import MODEL_ID, load_model
 from models.yolo.damo_yolo_m.bench import damo_yolo_adapter
 from optim.yolo.shared import AMPWrapper, count_fused_pairs, fuse_conv_bn
+from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
 from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
 
 OUT_NAME = "damo_yolo_m"
@@ -88,26 +91,6 @@ def _safe_map(model, ds, adapter):
     except Exception as e:  # noqa: BLE001
         print(f"WARNING: mAP evaluation failed: {e!r}")
         return f"eval_failed: {e!r}"
-
-
-def _compile_and_bench(model, x, *, n_warmup=50, n_iters=1000):
-    """Compile `model` with the inductor backend and benchmark it.
-
-    torch.compile is lazy — failures surface on the FIRST forward (inside the
-    benchmark warmup), so the whole compile+bench is guarded together. On ANY
-    failure we fall back to benchmarking the un-compiled model and return the
-    error string, so the pipeline keeps going.
-
-    Returns (handle, lat_dict, fail_reason_or_None).
-    """
-    try:
-        handle = torch.compile(model, backend="inductor")
-        lat = benchmark_inference(handle, x, n_warmup=n_warmup, n_iters=n_iters)
-        return handle, lat, None
-    except Exception as e:  # noqa: BLE001
-        print(f"  torch.compile failed ({e!r}); falling back to eager model")
-        lat = benchmark_inference(model, x, n_warmup=n_warmup, n_iters=n_iters)
-        return model, lat, repr(e)
 
 
 def _attach_map_delta(result: dict, optimized_map) -> None:
@@ -214,19 +197,20 @@ def main() -> dict:
     print(f"[baseline]        {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  (std {lat['std_ms']:.2f} ms)")
 
     # ----- Stage 1: torch.compile (FIRST — tackle the launch overhead) ---------
-    handle, lat, compile_reason = _compile_and_bench(base, x)
-    compile_ok = compile_reason is None
+    # reduce-overhead first (CUDA-graph launch-overhead collapse, the priority fix
+    # for DAMO's ~33% launch overhead), falling back to default (Inductor fusion)
+    # then eager. compile_mode records which path landed.
+    handle, lat, mode_used, compile_reason = attempt_compile(base, x)
+    compile_ok = mode_used != "eager_fallback"
+    meta = compile_stage_meta(mode_used, compile_reason)
     stages.append(_stage(
-        "torch_compile",
-        "torch.compile(backend=inductor)" if compile_ok else "torch.compile (FAILED, fell back to eager)",
-        "kernel launches scheduled into a static graph; elementwise ops fused"
-        if compile_ok else "compile failed; eager model used",
-        lat,
+        "torch_compile", meta["opt_applied"], meta["elementary_op_changed"], lat,
+        compile_mode=meta["compile_mode"],
+        compile_fallback_reason=meta["compile_fallback_reason"],
         note=_COMPILE_NOTE if compile_ok else None,
-        compile_fallback_reason=compile_reason,
     ))
     print(f"[torch_compile]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  "
-          f"({'ok' if compile_ok else 'FALLBACK'})")
+          f"(mode={mode_used})")
 
     # ----- Stage 2: Conv+BN fusion (on the base model) -------------------------
     # Fold BN into Conv on the underlying base module. If compile succeeded, the
@@ -235,8 +219,8 @@ def main() -> dict:
     n_pairs = count_fused_pairs(base)
     fuse_conv_bn(base)
     if compile_ok:
-        model_after, lat, reason2 = _compile_and_bench(base, x)
-        if reason2 is not None:          # recompile of the fused graph failed
+        model_after, lat, mode2, reason2 = attempt_compile(base, x)
+        if mode2 == "eager_fallback":    # recompile of the fused graph failed
             compile_ok = False
             compile_reason = reason2
     else:
