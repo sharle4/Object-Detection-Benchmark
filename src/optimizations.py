@@ -1,8 +1,109 @@
 import torch
 import torch.nn as nn
 import torch.nn.utils.fusion as fusion
+import os
+import numpy as np
 
-def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.device):
+class TorchvisionONNXExportWrapper(nn.Module):
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, x):
+        outputs = self.model([x])
+        out = outputs[0]
+        if "masks" in out:
+            return out["boxes"], out["labels"], out["scores"], out["masks"]
+        return out["boxes"], out["labels"], out["scores"]
+
+class ORTTRTInferenceWrapper(nn.Module):
+    def __init__(self, session, device, has_masks=False):
+        super().__init__()
+        self.session = session
+        self.device = device
+        self.has_masks = has_masks
+        self.input_name = session.get_inputs()[0].name
+
+    def forward(self, images):
+        img = images[0]
+        img_np = np.ascontiguousarray(img.cpu().numpy())
+        
+        ort_inputs = {self.input_name: img_np}
+        outputs_np = self.session.run(None, ort_inputs)
+        
+        boxes = torch.from_numpy(outputs_np[0]).to(self.device)
+        labels = torch.from_numpy(outputs_np[1]).to(self.device)
+        scores = torch.from_numpy(outputs_np[2]).to(self.device)
+        
+        res = {"boxes": boxes, "labels": labels, "scores": scores}
+        if self.has_masks and len(outputs_np) > 3:
+            res["masks"] = torch.from_numpy(outputs_np[3]).to(self.device)
+            
+        return [res]
+
+def setup_ort_trt(model, model_name, device):
+    import onnxruntime as ort
+    
+    onnx_path = f"outputs/onnx_models/{model_name}.onnx"
+    os.makedirs(os.path.dirname(onnx_path), exist_ok=True)
+    
+    if not os.path.exists(onnx_path):
+        print(f"[Opt] Exportation du modèle vers {onnx_path}...")
+        wrapper = TorchvisionONNXExportWrapper(model).eval().to(device)
+        dummy_input = torch.rand(3, 640, 640).to(device)
+        
+        has_masks = "mask" in model_name
+        output_names = ["boxes", "labels", "scores"]
+        if has_masks:
+            output_names.append("masks")
+            
+        try:
+            torch.onnx.export(
+                wrapper, dummy_input, onnx_path,
+                opset_version=18,
+                input_names=["input"],
+                output_names=output_names,
+                do_constant_folding=True
+            )
+            print("[Opt] Exportation ONNX réussie.")
+        except Exception as e:
+            print(f"[Opt] Échec de l'exportation ONNX : {e}")
+            print("[Opt] Repli sur la baseline PyTorch.")
+            return model
+            
+    print("[Opt] Configuration de ONNX Runtime avec TensorRT Execution Provider...")
+    cache_dir = f"outputs/ort_trt_cache/{model_name}"
+    os.makedirs(os.path.join(cache_dir, "engines"), exist_ok=True)
+    os.makedirs(os.path.join(cache_dir, "timing"), exist_ok=True)
+    
+    trt_options = {
+        "device_id": device.index if device.index is not None else 0,
+        "trt_fp16_enable": True,
+        "trt_engine_cache_enable": True,
+        "trt_engine_cache_path": os.path.join(cache_dir, "engines"),
+        "trt_timing_cache_enable": True,
+        "trt_timing_cache_path": os.path.join(cache_dir, "timing"),
+        "trt_max_workspace_size": 4 * 1024 * 1024 * 1024,
+        "trt_builder_optimization_level": 3,
+    }
+    
+    providers = [
+        ("TensorrtExecutionProvider", trt_options),
+        ("CUDAExecutionProvider", {"device_id": device.index if device.index is not None else 0}),
+    ]
+    
+    try:
+        session = ort.InferenceSession(onnx_path, providers=providers)
+        active = session.get_providers()
+        print(f"[Opt] Providers actifs : {active}")
+        if "TensorrtExecutionProvider" not in active:
+            print("[Opt] WARNING: TensorrtExecutionProvider non actif. Vérifiez ORT-GPU/TensorRT.")
+        return ORTTRTInferenceWrapper(session, device, has_masks="mask" in model_name)
+    except Exception as e:
+        print(f"[Opt] Échec de la création de la session ORT : {e}")
+        return model
+
+def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.device, model_name: str = "model"):
     """
     Applique l'optimisation matérielle ou logicielle spécifiée au modèle PyTorch.
     Retourne (modèle_optimisé, execution_context).
@@ -46,88 +147,19 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
         return model, exec_context
 
     elif opt_name == "tensorrt":
-        print("[Opt] Compilation TensorRT via ONNX Runtime (TensorrtExecutionProvider)...")
+        print("[Opt] Compilation TensorRT via Torch-TensorRT (torch.compile)...")
         try:
-            import onnxruntime as ort
-        except ImportError:
-            raise ImportError("[Opt] ERREUR : onnxruntime-gpu n'est pas installé.")
-        
-        print("[Opt] Export du modèle vers ONNX (cela peut prendre du temps)...")
-        dummy_input = torch.randn(3, 640, 640, device=device)
-        onnx_path = "temp_model.onnx"
-        
-        # L'export des RCNN nécessite l'opset 11 ou plus (on utilise l'opset 18 ici)
-        # On force dynamo=False pour utiliser l'exporteur JIT hérité, car l'exporteur Dynamo
-        # échoue sur le flux de contrôle dynamique (NMS) des modèles R-CNN.
-        # On retire le batch size dynamique car il est fixé à 1.
-        try:
-            torch.onnx.export(
-                model, 
-                ([dummy_input],), 
-                onnx_path, 
-                opset_version=18,
-                do_constant_folding=True,
-                input_names=['input'],
-                output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
-                dynamic_axes={'input': {1: 'height', 2: 'width'},
-                              'boxes': {0: 'num_dets'},
-                              'labels': {0: 'num_dets'},
-                              'scores': {0: 'num_dets'}},
-                dynamo=False
-            )
-        except TypeError:
-            # Pour la compatibilité ascendante avec les anciennes versions de PyTorch ne supportant pas l'argument 'dynamo'
-            torch.onnx.export(
-                model, 
-                ([dummy_input],), 
-                onnx_path, 
-                opset_version=18,
-                do_constant_folding=True,
-                input_names=['input'],
-                output_names=['boxes', 'labels', 'scores'] if 'mask' not in model.__class__.__name__.lower() else ['boxes', 'labels', 'scores', 'masks'],
-                dynamic_axes={'input': {1: 'height', 2: 'width'},
-                              'boxes': {0: 'num_dets'},
-                              'labels': {0: 'num_dets'},
-                              'scores': {0: 'num_dets'}}
-            )
-        print("[Opt] Export ONNX terminé. Chargement dans ONNX Runtime avec TensorRT...")
-        
-        class ONNXWrapper(nn.Module):
-            def __init__(self, onnx_file, device):
-                super().__init__()
-                self.device = device
-                providers = [
-                    ('TensorrtExecutionProvider', {
-                        'device_id': 0,
-                        'trt_fp16_enable': True,
-                        'trt_engine_cache_enable': True,
-                        'trt_engine_cache_path': './trt_cache'
-                    }),
-                    'CUDAExecutionProvider',
-                    'CPUExecutionProvider'
-                ]
-                self.session = ort.InferenceSession(onnx_file, providers=providers)
-                self.input_name = self.session.get_inputs()[0].name
-
-            def forward(self, images):
-                # Les images sont List[Tensor] (tenseur 3D), on extrait le premier élément pour ONNX
-                # Attention: support batch size 1 ici pour faire simple
-                x = images[0].cpu().numpy()
-                ort_outs = self.session.run(None, {self.input_name: x})
-                
-                # Reconstruction du dictionnaire PyTorch attendu
-                boxes = torch.tensor(ort_outs[0]).to(self.device)
-                labels = torch.tensor(ort_outs[1]).to(self.device)
-                scores = torch.tensor(ort_outs[2]).to(self.device)
-                
-                res = {'boxes': boxes, 'labels': labels, 'scores': scores}
-                if len(ort_outs) > 3:
-                    res['masks'] = torch.tensor(ort_outs[3]).to(self.device)
-                    
-                return [res]
-
-        # On remplace le modèle original par le wrapper ONNX
-        model = ONNXWrapper(onnx_path, device)
+            import torch_tensorrt
+            # Compilation native du modèle PyTorch avec le backend torch_tensorrt.
+            # Ce backend partitionne le graphe : les parties supportées sont compilées en moteurs TensorRT
+            # tandis que les opérations dynamiques ou non-supportées (comme NMS ou RoIAlign) basculent
+            # nativement sur PyTorch CUDA.
+            model = torch.compile(model, backend="torch_tensorrt")
+            print("[Opt] Modèle compilé avec succès via le backend torch_tensorrt.")
+        except Exception as trt_err:
+            print(f"[Opt] WARNING : Échec de la compilation avec Torch-TensorRT ({trt_err}).")
+            print("[Opt] Repli sur torch.compile standard (Backend Inductor)...")
+            model = torch.compile(model)
         return model, exec_context
 
     elif opt_name == "amp_compile":
@@ -149,6 +181,12 @@ def apply_optimizations(model: torch.nn.Module, opt_name: str, device: torch.dev
                             child[i+1] = nn.Identity()
                 fuse_module(child)
         fuse_module(model)
+        return model, exec_context
+
+    elif opt_name == "ort_trt":
+        print("[Opt] ONNX Runtime + TensorRT Execution Provider...")
+        # L'exportation FP16 TensorRT est gérée par le provider, on garde le context de base PyTorch
+        model = setup_ort_trt(model, model_name, device)
         return model, exec_context
 
     else:

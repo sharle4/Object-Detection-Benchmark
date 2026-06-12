@@ -50,7 +50,7 @@ def parse_args():
                         choices=["faster_rcnn_r50", "faster_rcnn_r50_v2", "mask_rcnn_r50", "all"],
                         help="Modèle à profiler")
     parser.add_argument("--opt", type=str, default="none",
-                        choices=["none", "amp", "fuse_bn", "compile", "tensorrt", "amp_compile", "amp_fuse_bn"],
+                        choices=["none", "amp", "fuse_bn", "compile", "tensorrt", "amp_compile", "amp_fuse_bn", "ort_trt"],
                         help="Optimisation à appliquer")
     parser.add_argument("--coco-root", type=str, required=True, help="Chemin vers les images COCO val2017")
     parser.add_argument("--coco-ann", type=str, required=True, help="Chemin vers le fichier d'annotations JSON COCO")
@@ -166,7 +166,7 @@ def run_pipeline(model_name: str, args):
     model = load_model(model_name, device)
     
     # Application des optimisations matérielles/logicielles
-    model, exec_context = apply_optimizations(model, args.opt, device)
+    model, exec_context = apply_optimizations(model, args.opt, device, model_name=model_name)
     
     # L'injection des hooks est faite après pour ne pas interférer avec des fusions de modules
     inject_profiling_hooks(model)
