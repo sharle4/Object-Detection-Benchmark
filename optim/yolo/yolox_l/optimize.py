@@ -44,7 +44,7 @@ from optim.yolo.shared import AMPWrapper, count_fused_pairs, fuse_conv_bn
 from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
 from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
 from optim.yolo.shared.stage_profiler import (
-    profile_stage_ops, compute_speedup_factors)
+    profile_stage_ops, profile_trt_stage_ops, compute_speedup_factors)
 
 OUT_NAME = "yolox_l"
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -132,8 +132,11 @@ def _tensorrt_stage(x, ds, adapter, can_eval_map: bool) -> dict:
             engine_cache_path=ENGINE_CACHE, invalidate_if_newer_than=LOAD_PY,
         )
         lat = benchmark_inference(trt_model, x, n_warmup=50, n_iters=1000)
-        profile_stage_ops(None, None, "tensorrt_fp16", STAGE_DIR,
-                          is_tensorrt=True, total_mean_ms=lat["mean_ms"])
+        # TRT-native per-op profiling (trt.IProfiler): decomposes the fused engine into
+        # real per-op rows that JOIN the baseline in compute_speedup_factors. Degrades
+        # to the TRT_fused_engine placeholder if tensorrt/IProfiler is unavailable.
+        profile_trt_stage_ops(trt_model, x, STAGE_DIR, stage_name="tensorrt_fp16",
+                              total_mean_ms=lat["mean_ms"])
     except Exception:  # noqa: BLE001 -- never abort the pipeline
         tb = traceback.format_exc()
         print("[tensorrt_fp16]   BUILD/RUN FAILED:")

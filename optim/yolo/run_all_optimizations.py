@@ -31,8 +31,11 @@ RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
 CSV_PATH = RESULTS_DIR / "optimization_summary.csv"
 LOG_PATH = RESULTS_DIR / "optimization_log.txt"
 CROSS_OP_CSV = RESULTS_DIR / "cross_model_op_speedup.csv"
-# TensorRT is intentionally excluded from per-op decomposition: a TRT engine is one
-# fused kernel, so there is no per-op multiplication factor to average.
+# TRT per-op factors now come from a REAL trt.IProfiler per-layer pass (see
+# optim/yolo/shared/stage_profiler.profile_trt_stage_ops), so avg_factor_trt below
+# carries genuine multiplication factors. TRT_OP_NOTE is only the FALLBACK shown for an
+# op where no model produced a TRT factor (e.g. the engine fell back to the single-
+# fused-engine placeholder because tensorrt / trt.IProfiler was unavailable).
 TRT_OP_NOTE = "TRT: single fused engine"
 
 MODELS = [
@@ -184,38 +187,50 @@ def _read_op_factors(model: str, factor_col: str) -> dict:
 
 
 def _cross_model_op_speedup(models) -> None:
-    """Average each op type's AMP and torch.compile multiplication factor across all
-    models that produced an op_speedup_factors.csv, write cross_model_op_speedup.csv,
-    and print a compact table. avg_factor_amp is the meaningful column (AMP runs eager
-    so torch.profiler decomposes it per op); torch.compile usually collapses to a
-    single fused graph (placeholder, no per-op rows) so avg_factor_compile is blank
-    there. TensorRT is excluded from per-op decomposition entirely (avg_factor_trt
-    just carries TRT_OP_NOTE)."""
+    """Average each op type's AMP, torch.compile and TensorRT multiplication factor
+    across all models that produced an op_speedup_factors.csv, write
+    cross_model_op_speedup.csv, and print a compact table. avg_factor_amp is the
+    meaningful AMP column (AMP runs eager so torch.profiler decomposes it per op);
+    torch.compile usually collapses to a single fused graph (placeholder, no per-op
+    rows) so avg_factor_compile is often blank. avg_factor_trt now carries REAL per-op
+    factors recovered by profile_trt_stage_ops' trt.IProfiler pass (tagged
+    trt_profiler="IProfiler"); it falls back to TRT_OP_NOTE only for an op where no
+    model produced a TRT factor."""
     from collections import defaultdict
-    amp, comp = defaultdict(list), defaultdict(list)
+    amp, comp, trt = defaultdict(list), defaultdict(list), defaultdict(list)
     for m in models:
         for op, fac in _read_op_factors(m, "amp_fp16_factor").items():
             amp[op].append(fac)
         for op, fac in _read_op_factors(m, "torch_compile_factor").items():
             comp[op].append(fac)
+        # TRT factors are now REAL per-op rows (trt.IProfiler decomposes the engine), so
+        # the tensorrt_fp16_factor column joins like any other stage. Only models whose
+        # engine actually built AND decomposed contribute; a placeholder/failed TRT
+        # stage carries a unique op_type and never lands a numeric factor here.
+        for op, fac in _read_op_factors(m, "tensorrt_fp16_factor").items():
+            trt[op].append(fac)
 
-    ops = sorted(set(amp) | set(comp))
+    ops = sorted(set(amp) | set(comp) | set(trt))
     if not ops:
         print("cross_model_op_speedup: no per-model op_speedup_factors.csv found; skipped")
         return
 
     cols = ["op_type", "avg_factor_amp", "avg_factor_compile", "avg_factor_trt",
-            "n_models_amp", "n_models_compile"]
+            "n_models_amp", "n_models_compile", "n_models_trt", "trt_profiler"]
     rows = []
     for op in ops:
-        a, c = amp.get(op, []), comp.get(op, [])
+        a, c, t = amp.get(op, []), comp.get(op, []), trt.get(op, [])
         rows.append({
             "op_type": op,
             "avg_factor_amp":     round(sum(a) / len(a), 3) if a else "",
             "avg_factor_compile": round(sum(c) / len(c), 3) if c else "",
-            "avg_factor_trt":     TRT_OP_NOTE,
+            "avg_factor_trt":     round(sum(t) / len(t), 3) if t else TRT_OP_NOTE,
             "n_models_amp":       len(a),
             "n_models_compile":   len(c),
+            "n_models_trt":       len(t),
+            # Tag the TRT factor source so a future torch.profiler-based TRT row stays
+            # distinguishable from these trt.IProfiler-derived ones.
+            "trt_profiler":       "IProfiler",
         })
     with open(CROSS_OP_CSV, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
@@ -223,18 +238,21 @@ def _cross_model_op_speedup(models) -> None:
         w.writerows(rows)
     print(f"\nwrote {CROSS_OP_CSV}  ({len(rows)} op types)")
 
-    print("\n" + "=" * 64)
+    print("\n" + "=" * 72)
     print("Cross-model per-op multiplication factor  (avg over models; >1 = faster)")
-    print("=" * 64)
-    print(f"{'op_type':<20}{'amp':>8}{'compile':>9}   trt")
-    print("-" * 64)
+    print("=" * 72)
+    print(f"{'op_type':<20}{'amp':>8}{'compile':>9}{'trt':>8}   trt_src")
+    print("-" * 72)
     for r in rows:
         a = f"{r['avg_factor_amp']:>8}" if r["avg_factor_amp"] != "" else f"{'--':>8}"
         c = f"{r['avg_factor_compile']:>9}" if r["avg_factor_compile"] != "" else f"{'--':>9}"
-        print(f"{r['op_type']:<20}{a}{c}   single fused engine")
-    print("=" * 64)
-    print("avg_factor_amp = mean over models of baseline_ms/amp_fp16_ms per op")
-    print(TRT_OP_NOTE + " (no per-op decomposition)")
+        t = (f"{r['avg_factor_trt']:>8}" if isinstance(r["avg_factor_trt"], (int, float))
+             else f"{'--':>8}")
+        print(f"{r['op_type']:<20}{a}{c}{t}   {r['trt_profiler']}")
+    print("=" * 72)
+    print("avg_factor_amp/_trt = mean over models of baseline_ms/<stage>_ms per op")
+    print("trt factors come from a real trt.IProfiler per-layer pass "
+          "(trt_profiler=IProfiler); '--' = no model produced a TRT op factor for it")
 
 
 def main() -> None:

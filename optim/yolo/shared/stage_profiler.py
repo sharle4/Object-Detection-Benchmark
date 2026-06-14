@@ -38,6 +38,20 @@ Either way the stage still produces a CSV (it is never skipped), so
 against the baseline's per-op rows (its op_type is unique), which is the honest
 outcome — a fused engine has no per-op decomposition.
 
+Recovering a REAL per-op TRT breakdown (`profile_trt_stage_ops`)
+----------------------------------------------------------------
+`torch.profiler` is blind to the fused engine, but TensorRT itself exposes per-layer
+timings through `trt.IProfiler.report_layer_time(layer_name, ms)`. `profile_trt_stage_ops`
+attaches such a profiler to the engine's `IExecutionContext` (the `_context` inside
+`TensorRTWrapper`), runs n_iters profiled forwards, maps each TRT layer name to the
+SAME op taxonomy via a name-matching heuristic (`_trt_layer_to_op`), and writes a real
+`{stage_name}_ops.csv` whose op_types JOIN against the baseline rows in
+`compute_speedup_factors` — giving genuine TRT multiplication factors instead of the
+non-joining `TRT_fused_engine` placeholder. It degrades gracefully (prints a warning,
+falls back to the placeholder row) whenever `tensorrt`/`IProfiler` is unavailable, the
+wrapper used the torch_tensorrt backend (no `_context`), or the profiler reports
+nothing — so it is always safe to call in place of `profile_stage_ops(..., is_tensorrt=True)`.
+
 shared/__init__.py is frozen: this module is imported DIRECTLY, exactly like
 tensorrt_wrapper / compile_util:
 
@@ -304,6 +318,183 @@ def profile_stage_ops(model, x, stage_name, output_dir,
     _write_ops_csv(csv_path, rows)
     print(f"  [stage_profiler] {stage_name}: {len(rows)} op types -> {csv_path.name}")
     return csv_path
+
+
+# ----------------------------------------------------------------- TRT IProfiler path
+def _trt_layer_to_op(layer_name):
+    """Map one TensorRT layer name to the protocol op taxonomy (name-matching heuristic).
+
+    A TRT engine layer name is derived from the ONNX node(s) it fused, e.g.
+    "Conv_42 + Relu_43" or ".../conv3x3/Conv". We have no nn.Module to classify (the
+    graph is gone), so we pattern-match the name. Substrings are checked IN ORDER,
+    case-insensitive, first match wins:
+        "conv"                       -> Conv1x1/Conv3x3/Conv5x5 if the kernel size is
+                                        encoded in the name, else generic "Conv"
+        "pool"                       -> MaxPool2d
+        "relu"                       -> ReLU
+        "silu" | ("sigmoid"+"mul")   -> SiLU   (SiLU = x * sigmoid(x); TRT often keeps
+                                                the sigmoid/mul names after fusion)
+        "bn" | "norm"                -> BatchNorm2d
+        "upsample" | "resize"        -> Upsample
+        anything else                -> other_trt_layer  (no baseline counterpart;
+                                        compute_speedup_factors drops it on the join)
+    The Conv1x1/Conv3x3 outputs match the baseline taxonomy exactly, so they JOIN and
+    yield a real TRT factor; "Conv"/"other_trt_layer" have no baseline row and drop out.
+    """
+    n = layer_name.lower()
+    if "conv" in n:
+        if "1x1" in n or "1 x 1" in n:
+            return "Conv1x1"
+        if "3x3" in n or "3 x 3" in n:
+            return "Conv3x3"
+        if "5x5" in n or "5 x 5" in n:
+            return "Conv5x5"
+        return "Conv"
+    if "pool" in n:
+        return "MaxPool2d"
+    if "relu" in n:
+        return "ReLU"
+    if "silu" in n or ("sigmoid" in n and "mul" in n):
+        return "SiLU"
+    if "bn" in n or "norm" in n:
+        return "BatchNorm2d"
+    if "upsample" in n or "resize" in n:
+        return "Upsample"
+    return "other_trt_layer"
+
+
+def _rows_to_df(rows):
+    """Build the returned DataFrame (op_type, mean_ms, pct_of_total). pandas is
+    imported lazily so this module still imports on a box without pandas; if pandas is
+    genuinely absent we return None (the CSV is written regardless)."""
+    try:
+        import pandas as pd  # noqa: PLC0415 — lazy, Colab-only dependency
+    except Exception:  # noqa: BLE001
+        return None
+    return pd.DataFrame(rows, columns=["op_type", "mean_ms", "pct_of_total"])
+
+
+def _trt_layer_op_rows(trt_wrapper, x, n_warmup, n_iters):
+    """Profile the engine with a trt.IProfiler and return per-op-type rows.
+
+    Returns (rows, fellback, reason): on the happy path rows is a list of
+    (op_type, mean_ms, pct_of_total) and fellback is False; otherwise rows is [] ,
+    fellback is True and reason explains why the IProfiler path was unusable (the
+    caller then writes the single-fused-engine placeholder).
+    """
+    try:
+        import tensorrt as trt  # noqa: PLC0415 — optional, only present after trt install
+    except Exception as e:  # noqa: BLE001
+        return [], True, f"tensorrt import failed ({e!r})"
+    if not hasattr(trt, "IProfiler"):
+        return [], True, "trt.IProfiler is unavailable in this tensorrt build"
+
+    # The IExecutionContext lives at TensorRTWrapper._context (the ONNX -> tensorrt API
+    # path). The torch_tensorrt backend has no such context (it is a compiled module),
+    # so per-layer profiling is not reachable there -> graceful fallback.
+    ctx = getattr(trt_wrapper, "_context", None)
+    if ctx is None:
+        return [], True, (f"no IExecutionContext "
+                          f"(backend={getattr(trt_wrapper, 'backend', '?')})")
+
+    class _LayerTimeProfiler(trt.IProfiler):
+        """Accumulate {layer_name: total_ms} across all profiled engine runs."""
+        def __init__(self):
+            trt.IProfiler.__init__(self)
+            self.times = {}
+
+        def report_layer_time(self, layer_name, ms):  # called once per layer per run
+            self.times[layer_name] = self.times.get(layer_name, 0.0) + float(ms)
+
+    import torch  # lazy
+    profiler = _LayerTimeProfiler()
+    try:
+        with torch.no_grad():
+            for _ in range(n_warmup):                 # un-profiled warmup
+                trt_wrapper(x)
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        ctx.profiler = profiler                       # attach AFTER warmup
+        with torch.no_grad():
+            for _ in range(n_iters):                  # profiled iters
+                trt_wrapper(x)
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+    except Exception as e:  # noqa: BLE001
+        return [], True, f"profiled engine run failed ({e!r})"
+    finally:
+        try:
+            ctx.profiler = None                       # detach so later calls are clean
+        except Exception:  # noqa: BLE001
+            pass
+
+    if not profiler.times:
+        return [], True, "IProfiler reported no layer times"
+
+    # layer -> op_type, mean ms per inference, grouped + summed.
+    op_ms = {}
+    for layer_name, total_ms in profiler.times.items():
+        op = _trt_layer_to_op(layer_name)
+        op_ms[op] = op_ms.get(op, 0.0) + total_ms / n_iters
+    total = sum(op_ms.values())
+    if total <= 0:
+        return [], True, "all profiled layers measured 0 ms"
+
+    # pct over the FULL total, THEN drop sub-noise-floor ops (per the stage schema).
+    rows = [(op, mean_ms, mean_ms / total * 100.0)
+            for op, mean_ms in sorted(op_ms.items(), key=lambda kv: -kv[1])
+            if mean_ms >= NOISE_FLOOR_MS]
+    if not rows:
+        return [], True, "all op rows below the 0.1 ms noise floor"
+    return rows, False, ""
+
+
+def profile_trt_stage_ops(trt_wrapper, x, output_dir, n_warmup=10, n_iters=30,
+                          stage_name="tensorrt_fp16", total_mean_ms=None):
+    """TRT-native per-op profiling — the IProfiler counterpart to profile_stage_ops.
+
+    Where `profile_stage_ops(..., is_tensorrt=True)` can only emit the single
+    `TRT_fused_engine` placeholder (torch.profiler sees one fused launch), this attaches
+    a `trt.IProfiler` to the engine's execution context, decomposes the engine into
+    per-layer times, maps them onto the protocol op taxonomy (`_trt_layer_to_op`), and
+    writes a REAL `stage_ops/{stage_name}_ops.csv` (columns op_type, mean_ms,
+    pct_of_total — identical schema to every other stage). Those op_types JOIN against
+    the baseline rows in `compute_speedup_factors`, producing genuine TRT factors.
+
+    Drop-in: call it instead of `profile_stage_ops(..., is_tensorrt=True)` right after
+    the stage's `benchmark_inference`. Degrades gracefully — if tensorrt / IProfiler is
+    unavailable, the wrapper used the torch_tensorrt backend (no execution context), or
+    the profiler reports nothing, it prints a warning and writes the same
+    `TRT_fused_engine` placeholder the old path did, so the pipeline never breaks.
+
+    Parameters
+    ----------
+    trt_wrapper : the benchmarked `TensorRTWrapper` (its `_context` is profiled).
+    x          : the engine input tensor.
+    output_dir : per-model dir; the CSV lands in output_dir/stage_ops/.
+    stage_name : output filename stem (default "tensorrt_fp16").
+    total_mean_ms : the stage's benchmark_inference mean_ms — used as the placeholder
+        row's mean on graceful fallback only.
+
+    Returns
+    -------
+    pandas.DataFrame with columns (op_type, mean_ms, pct_of_total) — the rows written
+    to the CSV (the placeholder row on fallback), or None if pandas is not installed.
+    """
+    out_dir = Path(output_dir) / STAGE_OPS_SUBDIR
+    csv_path = out_dir / f"{stage_name}_ops.csv"
+
+    rows, fellback, reason = _trt_layer_op_rows(trt_wrapper, x, n_warmup, n_iters)
+    if fellback:
+        rows = [(TRT_PLACEHOLDER, float(total_mean_ms or 0.0), 100.0)]
+        _write_ops_csv(csv_path, rows)
+        print(f"  [stage_profiler] {stage_name}: TRT IProfiler unavailable ({reason}); "
+              f"wrote {TRT_PLACEHOLDER} placeholder -> {csv_path.name}")
+    else:
+        _write_ops_csv(csv_path, rows)
+        print(f"  [stage_profiler] {stage_name}: TRT IProfiler -> {len(rows)} op types "
+              f"-> {csv_path.name}")
+    return _rows_to_df(rows)
 
 
 def compute_speedup_factors(model_name, stages, output_dir):
