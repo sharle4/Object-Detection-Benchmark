@@ -253,16 +253,23 @@ def _damo_diagnosis():
     else:
         print(f"  {dj} not found -- run Option C (run_all_optimizations) first to capture it.")
 
-    _step("6a  torch.onnx.export(damo_yolo_m, opset=17)   [live repro]")
+    _step("6a  torch.onnx.export(damo_yolo_m, opset=17)   [fix validation: head.nms=False]")
     damo_onnx = PROJECT_ROOT / "results" / "yolo" / "optimized" / "_damo_smoke_export.onnx"
     damo_onnx.parent.mkdir(parents=True, exist_ok=True)
     damo_export_ok = False
     try:
         from models.yolo.damo_yolo_m.load import load_model as damo_load
         damo_model = damo_load().eval()
+        # THE FIX (mirrors optim/yolo/damo_yolo_m/optimize.py::_tensorrt_stage and
+        # DAMO's own tools/converter.py): with head.nms=True the eval forward returns a
+        # BoxList that the TorchScript ONNX tracer cannot flatten ("unsupported type:
+        # BoxList"). nms=False makes forward_eval return early on raw tensors
+        # `return cls_scores, bbox_preds`, which ONNX exports cleanly. A FAILURE here
+        # now means the fix regressed (or upstream renamed the flag), not the old break.
+        damo_model.head.nms = False
         ddev = next(damo_model.parameters()).device
         dx = torch.randn(1, 3, 640, 640, device=ddev).contiguous().float()
-        print(f"  model on {ddev}, input {tuple(dx.shape)} {dx.dtype}")
+        print(f"  model on {ddev}, input {tuple(dx.shape)} {dx.dtype}  (head.nms=False)")
         ekw = dict(opset_version=17, input_names=["images"], do_constant_folding=True)
         if "dynamo" in inspect.signature(torch.onnx.export).parameters:
             ekw["dynamo"] = False
@@ -273,8 +280,8 @@ def _damo_diagnosis():
     except Exception as e:  # noqa: BLE001
         print(f"  -> ONNX export FAILED ({type(e).__name__}): {e}")
         traceback.print_exc()
-        damo_verdict = (f"DAMO-YOLO TRT: FAILED at ONNX export -- "
-                        f"{type(e).__name__}: {str(e).splitlines()[0][:160]}")
+        damo_verdict = (f"DAMO-YOLO TRT: REGRESSED -- export still fails WITH head.nms=False "
+                        f"({type(e).__name__}: {str(e).splitlines()[0][:140]})")
 
     if damo_export_ok:
         _step("6b  TensorRT parse/build of the DAMO ONNX")
@@ -303,7 +310,8 @@ def _damo_diagnosis():
                 if ser is None:
                     raise RuntimeError("build_serialized_network returned None")
                 print("  -> engine built OK")
-                damo_verdict = "DAMO-YOLO TRT: OK (unexpected) -- export + engine build both succeeded"
+                damo_verdict = ("DAMO-YOLO TRT: OK (fix validated) -- with head.nms=False, "
+                                "export + parse + FP16 engine build all succeeded")
             else:
                 damo_verdict = ("DAMO-YOLO TRT: ONNX export OK, parse OK; engine build SKIPPED "
                                 "(set TRT_SMOKE_FULL_BUILD=1 to test the full FP16 build)")

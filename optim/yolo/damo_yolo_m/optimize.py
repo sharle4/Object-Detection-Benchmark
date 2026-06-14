@@ -138,6 +138,23 @@ def _tensorrt_stage(x, ds, adapter, can_eval_map: bool) -> dict:
     """
     try:
         fresh = load_model()  # pristine FP32 graph; checkpoint is already cached
+        # ---- THE one change that makes DAMO exportable -----------------------------
+        # DAMO's ZeroHead.forward_eval, with head.nms=True (the default), runs the GFL
+        # decode + multi-class NMS in-forward and returns a `BoxList` (a custom DAMO
+        # object). The TorchScript ONNX tracer cannot flatten that as a graph output
+        # ("Only tuples, lists and Variables are supported ... received ... BoxList"),
+        # which is the exact RuntimeError that aborted every prior DAMO TRT build at
+        # torch.onnx.export. Setting head.nms=False — the same toggle DAMO's own
+        # tools/converter.py flips before export — makes forward_eval return early on
+        # the raw, already-decoded tensors `return cls_scores, bbox_preds`
+        # (cls_scores (B,A,80), bbox_preds (B,A,4) xyxy-canvas, post-distance2bbox).
+        # Those are plain tensors → ONNX exports cleanly → the FP16 engine builds, and
+        # the engine reproduces them as two output tensors. NMS doesn't disappear; it
+        # just moves OUT of the graph into the adapter (torchvision), exactly as it
+        # already is for the YOLOX engines. (cls_scores, bbox_preds) is also precisely
+        # the tuple damo_yolo_adapter's first branch consumes, so the engine's output
+        # feeds mAP too — see can_eval_map=True at the call site.
+        fresh.head.nms = False
         trt_model = TensorRTWrapper(
             fresh, x, precision="fp16",
             engine_cache_path=ENGINE_CACHE, invalidate_if_newer_than=LOAD_PY,
@@ -276,10 +293,12 @@ def main() -> dict:
     # TensorRT FP16 -- NEW final stage, built from a FRESH load_model(): `base` above
     # was Conv+BN-folded IN PLACE by fuse_conv_bn AND wrapped by torch.compile, so we
     # reload to give TRT a pristine FP32 graph for its own Conv+BN+activation fusion.
-    # can_eval_map=False: DAMO returns BoxList (post-NMS), which the engine cannot
-    # reproduce, and its NMS/decode forward is itself unlikely to ONNX-export -- both
-    # are caught and logged. See _tensorrt_stage.
-    stages.append(_tensorrt_stage(x, ds, damo_yolo_adapter, can_eval_map=False))
+    # can_eval_map=True: _tensorrt_stage sets head.nms=False, so the engine emits the
+    # raw (cls_scores, bbox_preds) tuple (NMS now lives in damo_yolo_adapter via
+    # torchvision, exactly like the YOLOX engines) -- a structure the adapter accepts,
+    # so the engine's mAP is measured rather than skipped. Any eval error still
+    # degrades gracefully (mAP_status="failed_runtime_error"). See _tensorrt_stage.
+    stages.append(_tensorrt_stage(x, ds, damo_yolo_adapter, can_eval_map=True))
 
     # ---- per-op multiplication factors across all stages + bundle for the zip
     # cell (it walks outputs/jesussebastian/ recursively). compute_speedup_factors
