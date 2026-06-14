@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import random
+import shutil
 import traceback
 from pathlib import Path
 
@@ -55,6 +56,8 @@ from models.yolo.yolox_m.bench import yolox_adapter
 from optim.yolo.shared import AMPWrapper, CUDAGraphWrapper, count_fused_pairs, fuse_conv_bn
 from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
 from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
+from optim.yolo.shared.stage_profiler import (
+    profile_stage_ops, compute_speedup_factors)
 
 OUT_NAME = "yolox_m"
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -62,6 +65,10 @@ RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
 BASELINE_JSON = PROJECT_ROOT / "results" / "yolo" / f"{OUT_NAME}.json"  # written by the baseline run
 LOAD_PY = PROJECT_ROOT / "models" / "yolo" / OUT_NAME / "load.py"
 ENGINE_CACHE = RESULTS_DIR / OUT_NAME / "engine_fp16.trt"
+OWNER       = "jesussebastian"
+STAGE_DIR   = RESULTS_DIR / OUT_NAME           # per-model stage_ops/ + factors live here
+STAGE_NAMES = ['baseline', 'conv_bn_fusion', 'amp_fp16', 'cuda_graphs', 'torch_compile', 'tensorrt_fp16']
+GLOBAL_FALLBACK = False  # YOLOv7/v7x are flat nn.Sequential -> tag every leaf globally
 
 # YOLOX preprocessing for the COCO subset (BGR, kept in [0, 255]) — must match bench.py.
 PREPROC = dict(channel_order="bgr", scale=1.0)
@@ -125,10 +132,14 @@ def _tensorrt_stage(x, ds, adapter, can_eval_map: bool) -> dict:
             engine_cache_path=ENGINE_CACHE, invalidate_if_newer_than=LOAD_PY,
         )
         lat = benchmark_inference(trt_model, x, n_warmup=50, n_iters=1000)
+        profile_stage_ops(None, None, "tensorrt_fp16", STAGE_DIR,
+                          is_tensorrt=True, total_mean_ms=lat["mean_ms"])
     except Exception:  # noqa: BLE001 -- never abort the pipeline
         tb = traceback.format_exc()
         print("[tensorrt_fp16]   BUILD/RUN FAILED:")
         print(tb)
+        profile_stage_ops(None, None, "tensorrt_fp16", STAGE_DIR,
+                          is_tensorrt=True, total_mean_ms=0.0)
         return _stage(
             "tensorrt_fp16", "torch.onnx.export + TensorRT FP16 engine build",
             "engine build/run failed; no elementary op changed",
@@ -186,6 +197,8 @@ def main() -> dict:
         mAP="not_measured (see results/yolo/%s.json for the FP32 baseline mAP)" % OUT_NAME,
     ))
     print(f"[baseline]        {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS")
+    profile_stage_ops(model, x, "baseline", STAGE_DIR,
+                      use_global_fallback=GLOBAL_FALLBACK, total_mean_ms=lat["mean_ms"])
 
     # ----- Stage 1: Conv+BN fusion --------------------------------------------
     # Fold every BatchNorm into its preceding Conv. Eliminates the cudnn_batch_norm
@@ -200,6 +213,8 @@ def main() -> dict:
         lat, n_pairs_fused=n_pairs,
     ))
     print(f"[conv_bn_fusion]  {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  ({n_pairs} pairs)")
+    profile_stage_ops(model, x, "conv_bn_fusion", STAGE_DIR,
+                      use_global_fallback=GLOBAL_FALLBACK, total_mean_ms=lat["mean_ms"])
 
     # ----- Stage 2: AMP FP16 ---------------------------------------------------
     # Wrap the (now fused) model so Conv/Linear run in FP16 on the T4 Tensor Cores.
@@ -211,6 +226,8 @@ def main() -> dict:
         lat,
     ))
     print(f"[amp_fp16]        {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS")
+    profile_stage_ops(amp_model, x, "amp_fp16", STAGE_DIR,
+                      use_global_fallback=GLOBAL_FALLBACK, total_mean_ms=lat["mean_ms"])
 
     # ----- Stage 3: CUDA Graphs (on top of fusion + AMP) -----------------------
     # Capture the whole fused+autocast kernel sequence once and replay it. This is
@@ -227,6 +244,8 @@ def main() -> dict:
         ))
         final_model = graph_model
         print(f"[cuda_graphs]     {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS")
+        profile_stage_ops(graph_model, x, "cuda_graphs", STAGE_DIR,
+                          use_global_fallback=GLOBAL_FALLBACK, total_mean_ms=lat["mean_ms"])
     except Exception as e:  # noqa: BLE001 — never abort the pipeline
         stages.append(_stage(
             "cuda_graphs", "torch.cuda.CUDAGraph (FAILED)",
@@ -234,6 +253,8 @@ def main() -> dict:
             cuda_graph_fallback_reason=repr(e),
         ))
         print(f"[cuda_graphs]     FAILED ({e!r}); keeping AMP model as final")
+        profile_stage_ops(amp_model, x, "cuda_graphs", STAGE_DIR,
+                          use_global_fallback=GLOBAL_FALLBACK, total_mean_ms=lat["mean_ms"])
 
     # ----- Stage 4: torch.compile (automatic Inductor + CUDA Graphs) -----------
     # The AUTOMATIC counterpart to the MANUAL CUDA Graphs stage above. Compile the
@@ -252,6 +273,8 @@ def main() -> dict:
     ))
     final_model = handle
     print(f"[torch_compile]   {lat['mean_ms']:.3f} ms  {lat['fps']:.1f} FPS  (mode={mode_used})")
+    profile_stage_ops(handle, x, "torch_compile", STAGE_DIR,
+                      use_global_fallback=GLOBAL_FALLBACK, total_mean_ms=lat["mean_ms"])
 
     # ----- mAP once on the fully optimized model -------------------------------
     mAP = _safe_map(final_model, ds, yolox_adapter)
@@ -265,6 +288,15 @@ def main() -> dict:
     # was Conv+BN-folded IN PLACE by fuse_conv_bn (BN -> nn.Identity), so we reload to
     # hand TRT's matcher the canonical Conv+BN+activation blocks (see _tensorrt_stage).
     stages.append(_tensorrt_stage(x, ds, yolox_adapter, can_eval_map=True))
+
+    # ---- per-op multiplication factors across all stages + bundle for the zip
+    # cell (it walks outputs/jesussebastian/ recursively). compute_speedup_factors
+    # reads every stage_ops/<stage>_ops.csv written above and joins them on op_type.
+    factors_csv = compute_speedup_factors(OUT_NAME, STAGE_NAMES, STAGE_DIR)
+    _deliver = PROJECT_ROOT / "outputs" / OWNER / OUT_NAME / "results"
+    _deliver.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(factors_csv, _deliver / "op_speedup_factors.csv")
+    print(f"copied op_speedup_factors.csv -> {_deliver}")
 
     result = {
         "model": OUT_NAME,

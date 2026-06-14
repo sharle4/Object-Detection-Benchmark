@@ -20,11 +20,17 @@
 #
 # `onnx` is the IR package used by torch.onnx.export + TensorRT's OnnxParser in the
 # wrapper's ONNX fallback path. onnxruntime is already installed by notebook 05 setup.
-tensorrt>=10.0.0
+# Pin BELOW TensorRT 11: TRT 11 is strongly-typed-only -- it REMOVED the weakly-typed
+# FP16 controls (BuilderFlag.FP16, platform_has_fast_fp16) that tensorrt_wrapper.py's
+# ONNX path relies on, so an unbounded `tensorrt` pulls 11.x and every engine build
+# AttributeErrors at config.set_flag(BuilderFlag.FP16). 10.x keeps the tested
+# weakly-typed FP16 path valid (standalone tensorrt has no torch dep, so a 10.x cu12
+# wheel coexists fine with whatever torch/CUDA Colab currently ships).
+tensorrt>=10.0.0,<11
 onnx>=1.16.0
 
 # Install on Colab (the nvidia index hosts the CUDA-matched tensorrt sub-wheels):
-#   !pip install -q tensorrt onnx --extra-index-url https://pypi.nvidia.com
+#   !pip install -q "tensorrt<11" onnx --extra-index-url https://pypi.nvidia.com
 #
 # Then just run `python -m optim.yolo.run_all_optimizations` -- no restart, because
 # that runs in a fresh subprocess and tensorrt never entered the notebook kernel.

@@ -326,8 +326,25 @@ class TensorRTWrapper(nn.Module):
                 )
             except AttributeError:  # very old TRT
                 config.max_workspace_size = self.workspace_size_gb * (1 << 30)
-            if self.precision == "fp16" and builder.platform_has_fast_fp16:
-                config.set_flag(trt.BuilderFlag.FP16)
+            # FP16 selection lever (weakly-typed networks, TRT 8/10). `BuilderFlag.FP16`
+            # *permits* the tactic-picker to choose Tensor-Core FP16 kernels; without it
+            # the engine stays FP32. Both this flag AND the platform_has_fast_fp16 query
+            # were REMOVED in TRT 11 (strongly-typed-only: precision comes from the ONNX
+            # dtypes, not a flag) -- so requirements-tensorrt.txt pins `tensorrt<11` to keep
+            # this path valid. If a TRT 11+ wheel still slips in, fail LOUDLY here rather
+            # than silently building an FP32 engine mislabeled "fp16".
+            if self.precision == "fp16":
+                fp16_flag = getattr(trt.BuilderFlag, "FP16", None)
+                if fp16_flag is None:
+                    raise RuntimeError(
+                        "BuilderFlag.FP16 is absent -- this is a strongly-typed-only "
+                        "TensorRT (11+). Pin `tensorrt<11` (requirements-tensorrt.txt), or "
+                        "build a strongly-typed FP16 ONNX for this wheel."
+                    )
+                # platform_has_fast_fp16 is gone on TRT 10/11 -> default True (FP16 is fast
+                # on every Turing+ GPU, the T4 included).
+                if getattr(builder, "platform_has_fast_fp16", True):
+                    config.set_flag(fp16_flag)
 
             # build_serialized_network (TRT 8.x+) returns the serialized engine directly.
             serialized = builder.build_serialized_network(network, config)

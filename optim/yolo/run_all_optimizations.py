@@ -30,6 +30,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
 CSV_PATH = RESULTS_DIR / "optimization_summary.csv"
 LOG_PATH = RESULTS_DIR / "optimization_log.txt"
+CROSS_OP_CSV = RESULTS_DIR / "cross_model_op_speedup.csv"
+# TensorRT is intentionally excluded from per-op decomposition: a TRT engine is one
+# fused kernel, so there is no per-op multiplication factor to average.
+TRT_OP_NOTE = "TRT: single fused engine"
 
 MODELS = [
     "yolox_m",
@@ -158,6 +162,81 @@ def _print_summary(payloads: dict) -> None:
     print("nat_sp = baseline/native_fin ; trt_sp = baseline/trt_fp16  (higher = faster)")
 
 
+def _read_op_factors(model: str, factor_col: str) -> dict:
+    """Return {op_type: factor} from a model's op_speedup_factors.csv for one stage's
+    factor column (e.g. 'amp_fp16_factor'). Missing file/column/blank cells -> skipped.
+    Only real per-op rows carry a numeric factor; the TRT / fused-graph placeholder
+    rows have unique op_types and no factor, so they are naturally excluded here."""
+    path = RESULTS_DIR / model / "op_speedup_factors.csv"
+    out = {}
+    if not path.exists():
+        return out
+    try:
+        with open(path, newline="") as f:
+            for row in csv.DictReader(f):
+                try:
+                    out[row["op_type"]] = float(row.get(factor_col, ""))
+                except (TypeError, ValueError):
+                    continue
+    except Exception:  # noqa: BLE001 — a malformed CSV must not abort the aggregate
+        return {}
+    return out
+
+
+def _cross_model_op_speedup(models) -> None:
+    """Average each op type's AMP and torch.compile multiplication factor across all
+    models that produced an op_speedup_factors.csv, write cross_model_op_speedup.csv,
+    and print a compact table. avg_factor_amp is the meaningful column (AMP runs eager
+    so torch.profiler decomposes it per op); torch.compile usually collapses to a
+    single fused graph (placeholder, no per-op rows) so avg_factor_compile is blank
+    there. TensorRT is excluded from per-op decomposition entirely (avg_factor_trt
+    just carries TRT_OP_NOTE)."""
+    from collections import defaultdict
+    amp, comp = defaultdict(list), defaultdict(list)
+    for m in models:
+        for op, fac in _read_op_factors(m, "amp_fp16_factor").items():
+            amp[op].append(fac)
+        for op, fac in _read_op_factors(m, "torch_compile_factor").items():
+            comp[op].append(fac)
+
+    ops = sorted(set(amp) | set(comp))
+    if not ops:
+        print("cross_model_op_speedup: no per-model op_speedup_factors.csv found; skipped")
+        return
+
+    cols = ["op_type", "avg_factor_amp", "avg_factor_compile", "avg_factor_trt",
+            "n_models_amp", "n_models_compile"]
+    rows = []
+    for op in ops:
+        a, c = amp.get(op, []), comp.get(op, [])
+        rows.append({
+            "op_type": op,
+            "avg_factor_amp":     round(sum(a) / len(a), 3) if a else "",
+            "avg_factor_compile": round(sum(c) / len(c), 3) if c else "",
+            "avg_factor_trt":     TRT_OP_NOTE,
+            "n_models_amp":       len(a),
+            "n_models_compile":   len(c),
+        })
+    with open(CROSS_OP_CSV, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    print(f"\nwrote {CROSS_OP_CSV}  ({len(rows)} op types)")
+
+    print("\n" + "=" * 64)
+    print("Cross-model per-op multiplication factor  (avg over models; >1 = faster)")
+    print("=" * 64)
+    print(f"{'op_type':<20}{'amp':>8}{'compile':>9}   trt")
+    print("-" * 64)
+    for r in rows:
+        a = f"{r['avg_factor_amp']:>8}" if r["avg_factor_amp"] != "" else f"{'--':>8}"
+        c = f"{r['avg_factor_compile']:>9}" if r["avg_factor_compile"] != "" else f"{'--':>9}"
+        print(f"{r['op_type']:<20}{a}{c}   single fused engine")
+    print("=" * 64)
+    print("avg_factor_amp = mean over models of baseline_ms/amp_fp16_ms per op")
+    print(TRT_OP_NOTE + " (no per-op decomposition)")
+
+
 def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     with open(LOG_PATH, "w") as log_file:
@@ -188,6 +267,9 @@ def main() -> None:
     print(f"\nwrote {CSV_PATH}  ({len(all_rows)} rows)")
     print(f"wrote {LOG_PATH}")
     _print_summary(payloads)
+    # Cross-model per-op multiplication factors, read back from each model's
+    # op_speedup_factors.csv (written by compute_speedup_factors in each optimize.py).
+    _cross_model_op_speedup(MODELS)
 
 
 if __name__ == "__main__":
