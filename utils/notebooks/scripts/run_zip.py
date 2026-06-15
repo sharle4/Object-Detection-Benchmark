@@ -107,16 +107,19 @@ def zip_to_drive(zip_name, *, root=None, files=()):
     # filesystem copy works even from a `!python` subprocess (Option B/C).
     if _copy_to_mounted_drive(tmp_zip, zip_name, summary):
         return tmp_zip
-    # Fallback: Drive not mounted yet. drive.mount() only works from a live
-    # IPython kernel (e.g. the in-kernel Option A import path); in a subprocess
-    # it raises "'NoneType' object has no attribute 'kernel'" — caught below so
-    # the local /tmp zip is still kept.
+    # Fallback: the fast path failed -> the Drive FUSE mount is absent or has gone
+    # STALE. It can drop during a long subprocess job (e.g. run_optimizations), after
+    # which `/content/drive/MyDrive` reads as missing even though Drive is "mounted".
+    # force_remount=True RECOVERS a stale mount -- but drive.mount() only works from a
+    # live IPython KERNEL; in a `!python` subprocess it raises "'NoneType' object has
+    # no attribute 'kernel'" (caught below, local /tmp zip kept). This is exactly why
+    # Option B/C now call run_zip.main() IN-KERNEL instead of via `!python`.
     try:
         from google.colab import drive  # noqa: PLC0415 — Colab-only, kernel-only
-        drive.mount("/content/drive")
+        drive.mount("/content/drive", force_remount=True)
         if _copy_to_mounted_drive(tmp_zip, zip_name, summary):
             return tmp_zip
-        raise RuntimeError(f"{DRIVE_DIR} still absent after drive.mount()")
+        raise RuntimeError(f"{DRIVE_DIR} still absent after drive.mount(force_remount=True)")
     except Exception as e:  # noqa: BLE001
         print(f"WARNING -- Drive copy failed ({e}); kept local zip {tmp_zip}  "
               f"({tmp_zip.stat().st_size/1e6:.1f} MB); {summary}")
