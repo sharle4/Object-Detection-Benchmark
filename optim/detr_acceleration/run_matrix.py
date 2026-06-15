@@ -51,7 +51,13 @@ BASE_CONFIGS = [
     "+chlast+amp-backbone", "+convbn+chlast+amp-backbone",
     "+compile", "+compile+amp", "+compile+amp-backbone",
     "+superfast",
-    "+trt", "+trt-int8",
+    # NOTE: +trt / +trt-int8 are deliberately NOT here. Installing torch_tensorrt
+    # on Colab's bleeding-edge torch swaps torch/torchvision and breaks the
+    # torchvision C++ ops (`operator torchvision::nms does not exist`), which
+    # kills every HF DETR model load — so TRT cannot share the matrix runtime
+    # (the same "can't share a process" class as #3 MSDA). TRT is measured
+    # standalone via verify_trt / the ONNX->trtexec path. Kept in
+    # op_configs.KNOWN_CONFIGS so build_config_model still understands them.
 ]
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"

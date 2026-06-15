@@ -14,6 +14,14 @@ tolerates HF DETR graph breaks (unsupported subgraphs fall back to eager). If no
 torch_tensorrt wheel exists for Colab's bleeding-edge torch, pivot to ONNX export
 + trtexec (the documented fallback — not built here).
 
+REALIZED RISK (2026-06-15 T4 run): `pip install torch-tensorrt nvidia-modelopt`
+on Colab's torch ~2.10 swapped torch/torchvision to an ABI-incompatible pair, so
+torchvision's C++ ops stopped registering (`operator torchvision::nms does not
+exist`) and EVERY HF DETR model load failed. The torch_tensorrt-in-process path
+is therefore NOT viable on the current Colab runtime — `+trt`/`+trt-int8` are
+kept out of run_matrix.BASE_CONFIGS, and ONNX->trtexec (engine built by the
+trtexec CLI, which is independent of the torch install) is the real path.
+
 Scope: detr / conditional / dab. Deformable's MultiScaleDeformableAttention is a
 custom CUDA op TRT cannot lower without a plugin -> the engine build fails and
 the config records the failure in `notes` (never fatal), like every other config.

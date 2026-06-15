@@ -21,8 +21,12 @@ def test_no_duplicate_configs():
         assert len(lst) == len(set(lst))
 
 
-def test_trt_configs_are_known():
+def test_trt_configs_are_known_but_not_in_matrix():
+    # +trt / +trt-int8 are understood by build_config_model (KNOWN_CONFIGS) but
+    # are NOT matrix configs: installing torch_tensorrt swaps torch/torchvision
+    # on Colab and breaks model loading, so TRT can't share the matrix runtime
+    # (the #3-MSDA class). Measured standalone via verify_trt / ONNX->trtexec.
     assert "+trt" in KNOWN_CONFIGS
     assert "+trt-int8" in KNOWN_CONFIGS
-    assert "+trt" in BASE_CONFIGS
-    assert "+trt-int8" in BASE_CONFIGS
+    assert "+trt" not in BASE_CONFIGS
+    assert "+trt-int8" not in BASE_CONFIGS
