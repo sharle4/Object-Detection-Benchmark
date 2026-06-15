@@ -38,9 +38,31 @@ OUTPUTS_ROOT = PROJECT_ROOT / "outputs" / OWNER
 # deliverables — always skipped from the bundle.
 _SKIP_SUFFIXES = {".onnx", ".trt", ".ep", ".engine", ".plan"}
 
+# Google-Drive mount point created by the notebook SETUP cell (drive.mount).
+# It is a real FUSE filesystem, so it stays visible to `!python` subprocesses —
+# which is how Option B/C invoke this script — even though the drive.mount()
+# *API* only works from a live IPython kernel. We therefore copy straight into
+# this directory and only fall back to drive.mount() when it is absent.
+DRIVE_DIR = Path("/content/drive/MyDrive")
+
 
 def _is_artifact(f: Path) -> bool:
     return f.suffix.lower() in _SKIP_SUFFIXES or ".onnx" in f.name.lower()
+
+
+def _copy_to_mounted_drive(tmp_zip: Path, zip_name: str, summary: str) -> bool:
+    """Copy the staged zip into an already-mounted Drive; return True on success.
+
+    Subprocess-safe: it never calls google.colab (which needs the live IPython
+    kernel and crashes a `!python` subprocess with "'NoneType' object has no
+    attribute 'kernel'"). It just writes to the FUSE mount the SETUP cell made.
+    """
+    if not DRIVE_DIR.is_dir():
+        return False
+    dst = DRIVE_DIR / zip_name
+    shutil.copy2(tmp_zip, dst)
+    print(f"OK -- {summary} -> {dst}  ({dst.stat().st_size/1e6:.1f} MB)")
+    return True
 
 
 def zip_to_drive(zip_name, *, root=None, files=()):
@@ -81,12 +103,20 @@ def zip_to_drive(zip_name, *, root=None, files=()):
             n_written += 1
 
     summary = f"{n_written} files zipped ({n_skipped} build artifacts skipped)"
+    # Fast path: Drive is normally already mounted by the SETUP cell, so a plain
+    # filesystem copy works even from a `!python` subprocess (Option B/C).
+    if _copy_to_mounted_drive(tmp_zip, zip_name, summary):
+        return tmp_zip
+    # Fallback: Drive not mounted yet. drive.mount() only works from a live
+    # IPython kernel (e.g. the in-kernel Option A import path); in a subprocess
+    # it raises "'NoneType' object has no attribute 'kernel'" — caught below so
+    # the local /tmp zip is still kept.
     try:
-        from google.colab import drive  # noqa: PLC0415 — Colab-only
+        from google.colab import drive  # noqa: PLC0415 — Colab-only, kernel-only
         drive.mount("/content/drive")
-        dst = Path("/content/drive/MyDrive") / zip_name
-        shutil.copy2(tmp_zip, dst)
-        print(f"OK -- {summary} -> {dst}  ({dst.stat().st_size/1e6:.1f} MB)")
+        if _copy_to_mounted_drive(tmp_zip, zip_name, summary):
+            return tmp_zip
+        raise RuntimeError(f"{DRIVE_DIR} still absent after drive.mount()")
     except Exception as e:  # noqa: BLE001
         print(f"WARNING -- Drive copy failed ({e}); kept local zip {tmp_zip}  "
               f"({tmp_zip.stat().st_size/1e6:.1f} MB); {summary}")
