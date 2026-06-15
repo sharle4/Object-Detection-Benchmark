@@ -51,6 +51,7 @@ BASE_CONFIGS = [
     "+chlast+amp-backbone", "+convbn+chlast+amp-backbone",
     "+compile", "+compile+amp", "+compile+amp-backbone",
     "+superfast",
+    "+trt", "+trt-int8",
 ]
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results" / "optim"
@@ -191,6 +192,8 @@ def run(models: List[str]) -> List[dict]:
                     notes += f"; Part1 CSV mean={part1[model_name]:.1f}ms (xref)"
                 if "+compile" in config:
                     backend = "inductor"
+                elif "+trt" in config:
+                    backend = "tensorrt"
                 elif config == "+superfast":
                     backend = "mixed"  # eager amp backbone + inductor head
                 else:

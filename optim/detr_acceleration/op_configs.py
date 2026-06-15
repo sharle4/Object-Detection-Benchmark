@@ -33,6 +33,7 @@ KNOWN_CONFIGS = [
     "+chlast+amp-backbone", "+convbn+chlast+amp-backbone",
     "+compile", "+compile+amp", "+compile+amp-backbone",
     "+superfast",
+    "+trt", "+trt-int8",
 ]
 
 
@@ -203,5 +204,24 @@ def build_config_model(model_name: str, config: str, x):
         return bm, "fp16-autocast(scoped)", (
             "superfast stack (convbn + amp-backbone + compile-head + cudnnbench)"
         ), notes
+
+    if config in ("+trt", "+trt-int8"):
+        from optim.detr_acceleration.tensorrt_compile import (
+            compile_tensorrt,
+            make_calibration_loader,
+        )
+
+        if config == "+trt":
+            bm = compile_tensorrt(m, sample_input=x, precision="fp16")
+            return bm, "fp16", "tensorrt fp16", (
+                "torch_tensorrt dynamo, static 640x640 engine, fp16 tensor cores "
+                "(deployable number; mAP validate at 640)"
+            )
+        calib = make_calibration_loader(n=128)
+        bm = compile_tensorrt(m, sample_input=x, precision="int8", calib_loader=calib)
+        return bm, "int8/fp16(mixed)", "tensorrt int8-backbone+fp16-head", (
+            "modelopt PTQ: backbone INT8, head FP16; calib=128 COCO imgs; "
+            "deployable mAP@640 (not comparable to native-800 mAP)"
+        )
 
     raise ValueError(f"unknown config: {config}")

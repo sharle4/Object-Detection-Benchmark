@@ -19,3 +19,10 @@ def test_profiled_configs_are_known_and_skip_baseline():
 def test_no_duplicate_configs():
     for lst in (KNOWN_CONFIGS, BASE_CONFIGS, PROFILED_CONFIGS):
         assert len(lst) == len(set(lst))
+
+
+def test_trt_configs_are_known():
+    assert "+trt" in KNOWN_CONFIGS
+    assert "+trt-int8" in KNOWN_CONFIGS
+    assert "+trt" in BASE_CONFIGS
+    assert "+trt-int8" in BASE_CONFIGS
