@@ -1,6 +1,0 @@
-model,short_name,submodule,cuda_time_ms,cpu_time_ms,calls,percent_of_labeled_cuda
-Dummy Tiny Detector (dry-run only),dummy_tiny,Backbone,0.0,90.379437,1,0.0
-Dummy Tiny Detector (dry-run only),dummy_tiny,Encoder,0.0,0.6489110000000073,1,0.0
-Dummy Tiny Detector (dry-run only),dummy_tiny,Decoder,0.0,0.5199339999999938,1,0.0
-Dummy Tiny Detector (dry-run only),dummy_tiny,Head,0.0,0.2492690000000002,1,0.0
-Dummy Tiny Detector (dry-run only),dummy_tiny,PostProcess,0.0,0.1446159999999945,1,0.0

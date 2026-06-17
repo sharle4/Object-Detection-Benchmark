@@ -352,6 +352,7 @@ run_nsys_for_model() {
     cp -f "${profile_base}.nsys-rep" "${profile_dir}/nsys_ort_trt_${key}_${tag}.nsys-rep" 2>/dev/null || true
     cp -f "${profile_dir}/nsys_stats.txt" "${profile_dir}/nsys_ort_trt_${key}_${tag}_stats.txt" 2>/dev/null || true
 
+    rm -rf "$nsys_tmp_dir" 2>/dev/null || true
     return 0
 }
 

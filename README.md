@@ -1,8 +1,6 @@
-# DSAI P6 Hugging Face-only benchmark/profiling suite
+# RT-DETR Profiling Suite
 
-This version keeps only the Hugging Face RT-DETR models and removes all
-MMDetection/MMCV/OpenMMLab dependencies.  It is designed to avoid the Colab
-`mmcv` wheel/build problem while still producing the protocol files requested
+This version uses Hugging Face RT-DETR models and produces the summary files required
 for profiling and aggregation.
 
 ## Public model set
@@ -14,7 +12,6 @@ for profiling and aggregation.
 | `rtdetr_hf_r101` | `PekingU/rtdetr_r101vd` | Hugging Face `transformers` |
 
 The groups `p6`, `p6_hf`, and `hf` all resolve to these three models.
-There are no MMDetection models in the public registry.
 
 ## Protocol implemented
 
@@ -28,30 +25,6 @@ There are no MMDetection models in the public registry.
   `system_breakdown.csv`, `map.csv`, trace JSON, and charts.
 - Aggregated files under `outputs/P6/results/`.
 
-## Quick smoke test
+## How to Run
 
-```bash
-python -m benchmark.benchmark \
-  --models smoke \
-  --dry-run \
-  --subset-size 4 \
-  --warmup-iters 1 \
-  --bench-iters 2 \
-  --profile-wait-steps 0 \
-  --profile-warmup-steps 1 \
-  --profile-active-steps 1 \
-  --skip-map \
-  --output-dir ./outputs_smoke \
-  --zip-name smoke.zip
-```
-
-## Full Colab/T4 command
-
-```bash
-export COCO_IMAGES_DIR=/content/coco/val2017
-export COCO_ANN=/content/coco/annotations/instances_val2017.json
-bash run_full_hf_on_t4.sh
-```
-
-For detailed Colab cells using `git clone`, read
-`COLAB_HF_ONLY_INSTRUCTIONS.md`.
+Download the rtdetr_colab notebook and import into google colab. Follow the instructions in the notebook to setup and profile the models in google colab using its T4 runtime.

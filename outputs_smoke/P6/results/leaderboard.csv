@@ -1,2 +1,0 @@
-rank,short_name,model,checkpoint,mean_cuda_latency_ms,std_cuda_latency_ms,throughput_fps_cuda,mAP_50_95,AP50
-1,dummy_tiny,Dummy Tiny Detector (dry-run only),none-dry-run,80.30729800020708,12.925868999900558,12.45216841933122,,
