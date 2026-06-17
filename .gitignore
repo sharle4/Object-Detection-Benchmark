@@ -2,3 +2,4 @@ __pycache__/
 outputs/
 outputs_micro/
 outputs_macro/
+output_tensort.txt

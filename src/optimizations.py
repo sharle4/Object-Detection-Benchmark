@@ -228,6 +228,12 @@ def _export_to_onnx(model: nn.Module, model_name: str, device: torch.device) -> 
             output_names=output_names,
             dynamic_axes=dynamic_axes,
             do_constant_folding=True,
+            # dynamo=False : force l'exporteur legacy (TorchScript trace).
+            # Le nouvel exporteur dynamo (défaut PyTorch >= 2.5) utilise
+            # torch.export.export qui échoue sur les R-CNN car le NMS
+            # produit des shapes data-dependent que torch.export ne peut
+            # pas garder (GuardOnDataDependentSymNode).
+            dynamo=False,
         )
         size_mb = os.path.getsize(onnx_path) / 1e6
         print(f"[TRT] ✓ Export ONNX réussi ({size_mb:.1f} MB)")
