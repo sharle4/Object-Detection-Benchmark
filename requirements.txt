@@ -7,4 +7,3 @@ pandas>=2.0.0
 tqdm>=4.65.0
 onnx
 onnxruntime-gpu
-torch-tensorrt
