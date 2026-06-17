@@ -107,8 +107,8 @@ class TensorRTModel(nn.Module):
         # Exécution : tout reste sur GPU, aucune copie CPU parasite
         self.session.run_with_iobinding(binding)
 
-        # --- Extraction GPU → PyTorch ---
-        tensors = self._extract_gpu_tensors(binding)
+        # --- Extraction des sorties ORT → PyTorch (via CPU, fiable) ---
+        tensors = self._extract_outputs(binding)
 
         # --- Post-traitement : rescaling des coordonnées ---
         boxes = tensors[0]    # (N, 4) en coordonnées 640×640
@@ -152,26 +152,21 @@ class TensorRTModel(nn.Module):
 
         return [result]
 
-    def _extract_gpu_tensors(self, binding) -> List[torch.Tensor]:
+    def _extract_outputs(self, binding) -> List[torch.Tensor]:
         """
-        Convertit les OrtValues GPU en tenseurs PyTorch.
-        Stratégie :
-          1. DLPack (zéro-copie mémoire GPU, onnxruntime >= 1.17)
-          2. Fallback : copy_outputs_to_cpu() → torch → GPU (anciennes versions)
+        Extrait les sorties ORT comme tenseurs PyTorch GPU.
+
+        Utilise copy_outputs_to_cpu() (D2H) puis .to(device) (H2D).
+        L'overhead est négligeable : les sorties sont minuscules (quelques KB
+        de boxes/labels/scores) comparées à l'image d'entrée (~5 MB).
+
+        Note : torch.from_dlpack(OrtValue) a été testé et produit des données
+        corrompues silencieusement avec ORT 1.26 + CUDA EP + io_binding.
+        copy_outputs_to_cpu() est la seule méthode fiable vérifiée.
         """
-        ort_outputs = binding.get_outputs()
-
-        # --- Tentative DLPack (optimal, zéro-copie) ---
-        try:
-            # .clone() détache du buffer ORT interne qui sera recyclé
-            # au prochain appel io_binding
-            return [torch.from_dlpack(ov).clone() for ov in ort_outputs]
-        except (TypeError, AttributeError, RuntimeError):
-            pass
-
-        # --- Fallback CPU (robuste, overhead D2H+H2D acceptable) ---
         numpy_outputs = binding.copy_outputs_to_cpu()
         return [torch.from_numpy(arr).to(self.device) for arr in numpy_outputs]
+
 
 
 # =============================================================================
