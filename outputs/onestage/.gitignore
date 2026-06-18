@@ -1,0 +1,7 @@
+# Heavy profiling artifacts -- regenerated at runtime, never commit.
+# These are produced by models/onestage/modal_profile.py and live under
+# outputs/onestage/<run_id>/torch_<model>/.
+**/tensorboard/
+**/*.pt.trace.json
+**/*.nsys-rep
+**/*.sqlite
