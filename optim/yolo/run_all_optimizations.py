@@ -288,6 +288,14 @@ def main() -> None:
     # Cross-model per-op multiplication factors, read back from each model's
     # op_speedup_factors.csv (written by compute_speedup_factors in each optimize.py).
     _cross_model_op_speedup(MODELS)
+    # Stacked sequential per-op latency table across all six models (Phase 2:
+    # op_latency_sequential_ALL.csv). Built from the same stage_ops CSVs via the
+    # torch-free recompute helper, so it never re-profiles and never aborts the run.
+    try:
+        from optim.yolo.recompute_op_tables import build_cross_model
+        build_cross_model()
+    except Exception as e:  # noqa: BLE001 — table aggregation must not fail the run
+        print(f"cross-model sequential table skipped: {e!r}")
 
 
 if __name__ == "__main__":

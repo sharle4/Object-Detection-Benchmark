@@ -57,7 +57,8 @@ from optim.yolo.shared import AMPWrapper, CUDAGraphWrapper, count_fused_pairs, f
 from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
 from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
 from optim.yolo.shared.stage_profiler import (
-    profile_stage_ops, profile_trt_stage_ops, compute_speedup_factors)
+    profile_stage_ops, profile_trt_stage_ops, compute_speedup_factors,
+    build_sequential_latency_table)
 
 OUT_NAME = "yolox_m"
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -300,6 +301,11 @@ def main() -> dict:
     _deliver.mkdir(parents=True, exist_ok=True)
     shutil.copy2(factors_csv, _deliver / "op_speedup_factors.csv")
     print(f"copied op_speedup_factors.csv -> {_deliver}")
+    # Sequential per-op latency table (vs-baseline AND vs-previous-stage factors,
+    # every cell a number or an explicit sentinel) — bundled for the zip too.
+    seq_csv = build_sequential_latency_table(OUT_NAME, STAGE_NAMES, STAGE_DIR)
+    shutil.copy2(seq_csv, _deliver / "op_latency_sequential.csv")
+    print(f"copied op_latency_sequential.csv -> {_deliver}")
 
     result = {
         "model": OUT_NAME,
