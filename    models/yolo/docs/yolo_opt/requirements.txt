@@ -1,0 +1,13 @@
+torch>=2.2
+torchvision>=0.17
+ultralytics>=8.3.0
+onnx>=1.15
+onnxruntime-gpu>=1.17
+pycocotools>=2.0.7
+pandas>=2.0
+numpy>=1.24
+tabulate>=0.9
+matplotlib>=3.7
+tqdm>=4.65
+# TensorRT must be installed separately (NVIDIA tarball or pip nvidia-tensorrt)
+# pip install nvidia-tensorrt --extra-index-url https://pypi.nvidia.com
