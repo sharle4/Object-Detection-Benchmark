@@ -1,0 +1,5 @@
+op_type,mean_ms,pct_of_total
+Conv,9.61486,94.824
+other_trt_layer,0.326138,3.216
+MaxPool2d,0.112162,1.106
+Conv_total,9.61486,95.64

@@ -1,0 +1,5 @@
+stage,profiling_granularity,note
+baseline,per_op,torch.profiler decomposed this stage into per-op CUDA self-times
+amp_fp16,per_op,torch.profiler decomposed this stage into per-op CUDA self-times
+torch_compile,per_op,torch.profiler decomposed this stage into per-op CUDA self-times
+tensorrt_fp16,trt_coarse_buckets,"TensorRT IProfiler per-layer times, coarsely bucketed (Conv kernel-size split lost to fusion); use the Conv_total row for the comparable aggregate"

@@ -1,0 +1,23 @@
+{
+  "model": "damo_yolo_m",
+  "stage": "trt_deploy_fp16",
+  "status": "ok",
+  "export_mode": "deploy_head",
+  "mean_ms": 6.039895640850067,
+  "std_ms": 0.0875659281372299,
+  "p50_ms": 6.027216196060181,
+  "p95_ms": 6.215036702156067,
+  "p99_ms": 6.320233731269837,
+  "fps": 165.56577455355801,
+  "engine_build_time_s": 390.573,
+  "engine_cache_hit": false,
+  "mAP": null,
+  "mAP_status": "skipped_output_format_mismatch",
+  "note": "Deploy-mode export (head NMS/decode bypassed). Raw tensor output incompatible with damo_yolo_adapter. Latency valid and cross-team comparable.",
+  "deploy_flag_set": "head.nms=False, head.export_with_post=False",
+  "engine_backend": "tensorrt",
+  "baseline_mean_ms": 26.518460886001588,
+  "speedup_vs_baseline": 4.391,
+  "device": "cuda:0",
+  "n_iters": 1000
+}

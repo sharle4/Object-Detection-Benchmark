@@ -1,0 +1,6 @@
+op_type,mean_ms,pct_of_total
+Conv3x3,9.919846,51.975
+Conv1x1,8.075468,42.312
+SiLU,0.769865,4.034
+MaxPool2d,0.218179,1.143
+Upsample,0.102289,0.536

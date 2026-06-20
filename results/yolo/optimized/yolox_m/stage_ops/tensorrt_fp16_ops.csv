@@ -1,0 +1,4 @@
+op_type,mean_ms,pct_of_total
+Conv,5.64024,93.04
+other_trt_layer,0.27646,4.56
+Conv_total,5.64024,95.327

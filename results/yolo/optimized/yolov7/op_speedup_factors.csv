@@ -1,0 +1,6 @@
+op_type,baseline_ms,amp_fp16_ms,torch_compile_ms,tensorrt_fp16_ms,amp_fp16_factor,torch_compile_factor,tensorrt_fp16_factor
+Conv_total,32.1456,16.3939,17.5094,6.4261,1.961,1.836,5.002
+Conv3x3,21.2247,10.1344,10.7507,trt_fused_not_separable,2.094,1.974,trt_fused_not_separable
+Conv1x1,10.9209,6.2595,6.7587,trt_fused_not_separable,1.745,1.616,trt_fused_not_separable
+SiLU,2.4717,1.1705,1.1718,0.5919,2.112,2.109,4.176
+MaxPool2d,0.7431,0.4754,0.4766,0.2697,1.563,1.559,2.755

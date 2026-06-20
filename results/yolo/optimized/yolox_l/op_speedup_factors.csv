@@ -1,0 +1,7 @@
+op_type,baseline_ms,conv_bn_fusion_ms,amp_fp16_ms,torch_compile_ms,tensorrt_fp16_ms,conv_bn_fusion_factor,amp_fp16_factor,torch_compile_factor,tensorrt_fp16_factor
+Conv_total,25.6952,33.1587,17.9953,opaque_compiled_graph,9.6149,0.775,1.428,opaque_compiled_graph,2.672
+Conv3x3,18.6061,23.2935,9.9198,opaque_compiled_graph,trt_fused_not_separable,0.799,1.876,opaque_compiled_graph,trt_fused_not_separable
+Conv1x1,7.089,9.8652,8.0755,opaque_compiled_graph,trt_fused_not_separable,0.719,0.878,opaque_compiled_graph,trt_fused_not_separable
+BatchNorm2d,3.0195,fused_into_conv,fused_into_conv,opaque_compiled_graph,trt_fused_not_separable,fused_into_conv,fused_into_conv,opaque_compiled_graph,trt_fused_not_separable
+SiLU,1.7644,1.7629,0.7699,opaque_compiled_graph,trt_fused_not_separable,1.001,2.292,opaque_compiled_graph,trt_fused_not_separable
+MaxPool2d,0.2774,0.3371,0.2182,opaque_compiled_graph,0.1122,0.823,1.271,opaque_compiled_graph,2.472
