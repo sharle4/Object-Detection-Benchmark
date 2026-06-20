@@ -105,13 +105,13 @@ def run_map_benchmark(model: torch.nn.Module, dataloader: DataLoader, device: to
     coco_dt = coco_gt.loadRes(results)
     coco_eval = COCOeval(coco_gt, coco_dt, 'bbox')
     
-    img_ids = [dataset_idx for dataset_idx in dataloader.dataset.indices]
-    
-    # Extraire l'ID original des images à partir des indices de dataset
-    original_img_ids = []
-    for idx in img_ids:
-        original_img_ids.append(coco_gt.dataset['images'][idx]['id'])
-        
+    # Mapper les indices du Subset vers les vrais COCO image IDs.
+    # CocoDetection.ids = list(sorted(coco.imgs.keys())) — c'est cet ordre
+    # qui est utilisé par __getitem__ et donc par target[0]['image_id'].
+    # Bug précédent : coco_gt.dataset['images'][idx] indexe le JSON brut
+    # qui n'est PAS trié par ID → mismatch avec les predictions.
+    coco_dataset = dataloader.dataset.dataset  # unwrap Subset → CocoDetection
+    original_img_ids = [coco_dataset.ids[idx] for idx in dataloader.dataset.indices]
     coco_eval.params.imgIds = original_img_ids
     
     coco_eval.evaluate()

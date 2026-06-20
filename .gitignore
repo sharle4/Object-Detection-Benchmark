@@ -1,5 +1,3 @@
 __pycache__/
+outputs/two_heads_cnn/*/*/tensorboard
 outputs/
-outputs_micro/
-outputs_macro/
-output_tensort.txt

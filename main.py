@@ -4,11 +4,11 @@ import torch
 import sys
 import subprocess
 
-from src.utils import set_deterministic_seeds, export_json, format_standard_json, plot_macro_profiling
-from src.data import get_deterministic_dataloader
-from src.models import load_model, inject_profiling_hooks
-from src.optimizations import apply_optimizations
-from src.profiling import (
+from utils import set_deterministic_seeds, export_json, format_standard_json, plot_macro_profiling
+from utils.data import get_deterministic_dataloader
+from models import load_model, inject_profiling_hooks
+from optim import apply_optimizations
+from utils.profiling import (
     run_warmup, 
     run_latency_benchmark, 
     run_map_benchmark, 
@@ -106,7 +106,7 @@ def run_nsys_subprocess(m: str, args, output_dir: str):
         "-t", "cuda,nvtx,osrt",
         "-o", report_base,
         "--force-overwrite", "true",
-        sys.executable, "-m", "src.main",
+        sys.executable, "main.py",
         "--model", m,
         "--opt", args.opt,
         "--coco-root", args.coco_root,

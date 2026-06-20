@@ -61,7 +61,7 @@ else
 fi
 
 echo "[4/4] Test du pipeline Python (Mode Mock - 5 images)..."
-python -m src.main --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --mock
+python main.py --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --mock
 
 echo ""
 echo "=========================================================="

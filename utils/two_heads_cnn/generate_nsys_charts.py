@@ -61,7 +61,7 @@ if os.path.exists(mem_csv):
 # ---------------------------------------------------------
 # 3. Bar Chart: Lifecycle Pipeline (CPU -> H2D -> GPU -> D2H)
 # ---------------------------------------------------------
-# Values from earlier traces (Faster R-CNN R50 per image)
+# Values from unsaved earlier traces (Faster R-CNN R50 per image)
 lifecycle_data = {
     'CPU Launch Overhead': 8.49,  # 849 ms / 100
     'Transfert H2D': 0.85,        # 85 ms / 100

@@ -10,11 +10,11 @@ Le repository suit un design pattern modulaire strict :
 
 | Module | Rôle |
 |--------|------|
-| `src/data.py` | Gestion déterministe du dataset COCO val2017 (Subset 2000 images, `worker_init_fn`). |
-| `src/models.py` | Initialisation des modèles et injection ciblée des balises `torch.cuda.nvtx`. |
-| `src/profiling.py` | Cœur analytique : Latence (`torch.cuda.Event`), mAP (`pycocotools`), et Macro-Profiling. |
-| `src/utils.py` | Exportation standardisée des JSON et génération de graphiques académiques. |
-| `src/main.py` | Orchestrateur CLI séquençant les opérations. |
+| `utils/data.py` | Gestion déterministe du dataset COCO val2017 (Subset 2000 images, `worker_init_fn`). |
+| `models/__init__.py` | Initialisation des modèles et injection ciblée des balises `torch.cuda.nvtx`. |
+| `utils/profiling.py` | Cœur analytique : Latence (`torch.cuda.Event`), mAP (`pycocotools`), et Macro-Profiling. |
+| `utils/__init__.py` | Exportation standardisée des JSON et génération de graphiques académiques. |
+| `main.py` | Orchestrateur CLI séquençant les opérations. |
 | `run_colab.sh` | Wrapper Bash gérant le téléchargement COCO et l'environnement Nsight Systems. |
 
 ### 🚀 Installation et Démarrage Rapide (Google Colab)
@@ -44,7 +44,7 @@ Ensuite, exécutez le script d'initialisation pour télécharger le dataset COCO
 Pour lancer le benchmarking exhaustif (Warmup, Latence, mAP, Profiling) sur l'ensemble des modèles :
 
 ```bash
-!python -m src.main \
+!python main.py \
     --coco-root ./val2017 \
     --coco-ann ./annotations/instances_val2017.json \
     --model all
@@ -61,7 +61,7 @@ Pour une analyse descendante (Hardware) et identifier la répartition des charge
     -t cuda,nvtx,osrt \
     -o /content/nsys_report \
     --force-overwrite true \
-    python -m src.main --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --model faster_rcnn_r50 --nsys
+    python main.py --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --model faster_rcnn_r50 --nsys
 ```
 
 > [!NOTE]  
@@ -69,7 +69,7 @@ Pour une analyse descendante (Hardware) et identifier la répartition des charge
 
 ### ⚙️ Options du CLI (Interface Ligne de Commande)
 
-Le module `src/main.py` expose les arguments suivants :
+Le module `main.py` expose les arguments suivants :
 
 - `--model` : Modèle cible (`faster_rcnn_r50`, `faster_rcnn_r50_v2`, `mask_rcnn_r50`, ou `all`).
 - `--coco-root` : (Requis) Chemin d'accès au dossier contenant les images JPEG.
@@ -81,4 +81,4 @@ Le module `src/main.py` expose les arguments suivants :
 - `--nsys` : Profiling optimisé pour Nsys (Warmup : 10 itérations, Mesure : 15 images).
 
 ### 📝 Exportation Standardisée
-Afin de faciliter la mise en commun des données, le format d'export JSON est figé et strictement contrôlé par `src/utils.py`.
+Afin de faciliter la mise en commun des données, le format d'export JSON est figé et strictement contrôlé par `utils/__init__.py`.

@@ -34,21 +34,21 @@ class _OnnxExportWrapper(nn.Module):
 
 class TensorRTModel(nn.Module):
     """
-    Wrapper d'inférence ONNX Runtime + TensorRT EP.
+    Wrapper d'inférence ONNX Runtime (TensorRT EP / CUDA EP fallback).
 
-    Architecture IO-Binding (zéro-copie GPU) :
+    Pipeline :
     ┌────────────────────────────────────────────────────────────┐
-    │  PyTorch GPU Tensor ──data_ptr()──▸ ORT Input  (0 copie)  │
-    │  ORT Inference (TRT/CUDA kernels sur GPU)                 │
-    │  ORT Output ──DLPack──▸ PyTorch GPU Tensor     (0 copie)  │
+    │  PyTorch GPU → resize 640×640 → cpu().numpy()             │
+    │  session.run() (ORT compute via TRT EP ou CUDA EP)        │
+    │  NumPy outputs → torch.from_numpy().to(device)            │
+    │  Rescaling BBox 640×640 → coordonnées originales          │
     └────────────────────────────────────────────────────────────┘
 
-    Pourquoi io_binding est obligatoire :
-    session.run() standard force un aller-retour CPU via NumPy :
-      GPU→CPU (input .numpy()) → CPU→GPU (ORT interne) → GPU→CPU (output)
-    Ce pipeline pollue les mesures torch.cuda.Event avec du trafic PCIe
-    parasite. io_binding passe le pointeur VRAM directement à ORT,
-    garantissant que la latence mesurée reflète le calcul pur.
+    Note : io_binding (zéro-copie GPU) a été testé mais produit des
+    résultats corrompus avec ORT 1.26 + CUDA EP + outputs dynamiques.
+    session.run() ajoute ~1ms de D2H pour l'input, acceptable vs ~50ms
+    de compute. Le rescaling boxes corrige le décalage entre l'espace
+    640×640 du graphe ONNX et la résolution originale de l'image.
     """
 
     _INPUT_SIZE: int = 640  # Taille fixe d'entrée pour le moteur TRT
@@ -68,6 +68,11 @@ class TensorRTModel(nn.Module):
         Interface identique aux modèles Torchvision :
           Input  : list[Tensor(3, H, W)]  (images sur GPU)
           Output : list[dict{"boxes", "labels", "scores"[, "masks"]}]
+
+        Utilise session.run() (NumPy) au lieu de io_binding car ce dernier
+        produit des résultats corrompus avec ORT 1.26 + CUDA EP + outputs
+        dynamiques. L'overhead D2H pour l'input (~1ms) est acceptable
+        comparé au compute (~50ms).
         """
         img = images[0]  # batch_size=1 garanti par le pipeline
         orig_h, orig_w = img.shape[1], img.shape[2]
@@ -76,49 +81,27 @@ class TensorRTModel(nn.Module):
         # Le modèle ONNX a été tracé avec un input (3, 640, 640).
         # Le GeneralizedRCNNTransform interne est figé sur cette géométrie :
         # ses constantes de rescaling (original_image_sizes) sont gelées à (640, 640).
-        # Passer une taille différente produirait des BBox dans un espace
-        # de coordonnées incohérent → mAP = 0.
         img_resized = F.interpolate(
             img.unsqueeze(0),
             size=(self._INPUT_SIZE, self._INPUT_SIZE),
             mode='bilinear',
             align_corners=False,
-        ).squeeze(0).contiguous()  # contiguous requis pour data_ptr()
+        ).squeeze(0)
 
-        # --- IO Binding : zéro-copie GPU ↔ ORT ---
-        binding = self.session.io_binding()
+        # --- Inférence via session.run (fiable, testé) ---
+        # Synchronize pour garantir que F.interpolate est terminé avant le D2H
+        torch.cuda.synchronize()
+        img_np = img_resized.cpu().numpy()
+        outputs = self.session.run(None, {self.input_name: img_np})
 
-        # Bind input : on passe directement le pointeur VRAM du tenseur
-        # PyTorch à ORT, sans transiter par NumPy/CPU.
-        binding.bind_input(
-            name=self.input_name,
-            device_type='cuda',
-            device_id=self._device_id,
-            element_type=np.float32,
-            shape=tuple(img_resized.shape),
-            buffer_ptr=img_resized.data_ptr(),
-        )
-
-        # Bind outputs : les shapes sont dynamiques (N détections après NMS),
-        # on laisse ORT allouer les buffers directement sur le GPU.
-        for name in self.output_names:
-            binding.bind_output(name, device_type='cuda', device_id=self._device_id)
-
-        # Exécution : tout reste sur GPU, aucune copie CPU parasite
-        self.session.run_with_iobinding(binding)
-
-        # --- Extraction des sorties ORT → PyTorch (via CPU, fiable) ---
-        tensors = self._extract_outputs(binding)
+        # Convertir les sorties NumPy → tenseurs PyTorch GPU
+        boxes = torch.from_numpy(outputs[0]).to(self.device)
+        labels = torch.from_numpy(outputs[1]).to(self.device)
+        scores = torch.from_numpy(outputs[2]).to(self.device)
 
         # --- Post-traitement : rescaling des coordonnées ---
-        boxes = tensors[0]    # (N, 4) en coordonnées 640×640
-        labels = tensors[1]   # (N,)
-        scores = tensors[2]   # (N,)
-
         # Remise à l'échelle des BBox : 640×640 → (H_orig, W_orig)
-        # Les boxes sont [x1, y1, x2, y2] dans l'espace du moteur TRT.
-        # Sans ce rescaling, pycocotools compare des coordonnées 640×640
-        # contre des annotations en résolution originale → mAP ≈ 0.
+        # Les boxes sont [x1, y1, x2, y2] dans l'espace 640×640 du graphe ONNX.
         if boxes.numel() > 0:
             scale_x = orig_w / self._INPUT_SIZE
             scale_y = orig_h / self._INPUT_SIZE
@@ -132,8 +115,8 @@ class TensorRTModel(nn.Module):
         }
 
         # Rescaling des masques (Mask R-CNN) vers la résolution originale
-        if self.has_masks and len(tensors) > 3:
-            masks = tensors[3]  # (N, 1, mask_h, mask_w)
+        if self.has_masks and len(outputs) > 3:
+            masks = torch.from_numpy(outputs[3]).to(self.device)
             if masks.numel() > 0:
                 masks = F.interpolate(
                     masks.float(),
@@ -143,29 +126,11 @@ class TensorRTModel(nn.Module):
                 )
             result["masks"] = masks
 
-        # Synchronisation CUDA obligatoire : ORT utilise un stream CUDA
-        # interne potentiellement différent du stream par défaut de PyTorch.
-        # Sans cette barrière, les torch.cuda.Event du benchmark de latence
-        # ne captureraient pas correctement le temps d'exécution ORT
-        # (l'event end serait enregistré avant la fin des kernels TRT).
+        # Synchronisation CUDA : garantir que les H2D copies (from_numpy→GPU)
+        # sont terminées avant les torch.cuda.Event du benchmark de latence.
         torch.cuda.synchronize()
 
         return [result]
-
-    def _extract_outputs(self, binding) -> List[torch.Tensor]:
-        """
-        Extrait les sorties ORT comme tenseurs PyTorch GPU.
-
-        Utilise copy_outputs_to_cpu() (D2H) puis .to(device) (H2D).
-        L'overhead est négligeable : les sorties sont minuscules (quelques KB
-        de boxes/labels/scores) comparées à l'image d'entrée (~5 MB).
-
-        Note : torch.from_dlpack(OrtValue) a été testé et produit des données
-        corrompues silencieusement avec ORT 1.26 + CUDA EP + io_binding.
-        copy_outputs_to_cpu() est la seule méthode fiable vérifiée.
-        """
-        numpy_outputs = binding.copy_outputs_to_cpu()
-        return [torch.from_numpy(arr).to(self.device) for arr in numpy_outputs]
 
 
 
