@@ -9,6 +9,7 @@ iterations and the same Hugging Face RTDetrImageProcessor post-processing.
 from __future__ import annotations
 
 import os
+from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple
@@ -18,14 +19,13 @@ import torch
 import torch.nn as nn
 from torch.profiler import record_function
 
-from benchmark.dataset import ImageSample
-from benchmark.models_setup import (
-    DetectionModelWrapper,
-    HookTarget,
-    ModelSpec,
-    PreparedInputs,
-    map_label_to_coco_category,
-)
+ImageSample = import_module("utils.rt-detr.dataset").ImageSample
+_models_setup = import_module("models.rt-detr.models_setup")
+DetectionModelWrapper = _models_setup.DetectionModelWrapper
+HookTarget = _models_setup.HookTarget
+ModelSpec = _models_setup.ModelSpec
+PreparedInputs = _models_setup.PreparedInputs
+map_label_to_coco_category = _models_setup.map_label_to_coco_category
 
 MODEL_IDS: Dict[str, str] = {
     "r18": "PekingU/rtdetr_r18vd",
@@ -49,12 +49,12 @@ def _env_int(name: str, default: int) -> int:
 
 
 def _onnx_path(model_key: str) -> Path:
-    onnx_dir = Path(os.environ.get("DSAI_ORT_TRT_ONNX_DIR", "./onnx_models"))
+    onnx_dir = Path(os.environ.get("DSAI_ORT_TRT_ONNX_DIR", "./output/rt-detr/onnx_models"))
     return onnx_dir / f"rtdetr_{model_key}.onnx"
 
 
 def _cache_dir(model_key: str, precision_tag: str) -> Path:
-    base = Path(os.environ.get("DSAI_ORT_TRT_CACHE_DIR", "./outputs_ort_trt/cache"))
+    base = Path(os.environ.get("DSAI_ORT_TRT_CACHE_DIR", "./output/rt-detr/ort_trt_cache"))
     return base / model_key / precision_tag
 
 

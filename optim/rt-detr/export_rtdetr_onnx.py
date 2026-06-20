@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from benchmark.ort_trt_runtime import export_rtdetr_to_onnx
+from .ort_trt_runtime import export_rtdetr_to_onnx
 
 
 def main() -> None:

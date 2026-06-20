@@ -8,6 +8,7 @@ import platform
 import shutil
 import sys
 import zipfile
+from importlib import import_module
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -16,16 +17,15 @@ import pandas as pd
 import torch
 import yaml
 
-from benchmark.coco_eval import run_coco_map_evaluation, write_map_csv
-from benchmark.dataset import (
+from .coco_eval import run_coco_map_evaluation, write_map_csv
+from .dataset import (
     CocoSubsetLoader,
     ImageSample,
     load_single_image_fallback,
     make_dry_run_samples,
     materialize_coco_subset,
 )
-from benchmark.models_setup import build_model, inject_backbone_op_hooks, resolve_model_list
-from benchmark.profiler_utils import (
+from .profiler_utils import (
     estimate_system_breakdown,
     extract_backbone_op_times,
     extract_labeled_times,
@@ -34,7 +34,12 @@ from benchmark.profiler_utils import (
     run_profiler_pass,
     warmup,
 )
-from benchmark.visualize import generate_aggregate_charts, generate_model_charts
+from .visualize import generate_aggregate_charts, generate_model_charts
+
+_models_setup = import_module("models.rt-detr.models_setup")
+build_model = _models_setup.build_model
+inject_backbone_op_hooks = _models_setup.inject_backbone_op_hooks
+resolve_model_list = _models_setup.resolve_model_list
 
 
 class LazyCocoSampleSequence(Sequence[ImageSample]):
@@ -56,7 +61,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="DSAI P6 Hugging Face-only COCO benchmark/profiling protocol")
     parser.add_argument("--owner", default="P6", help="Owner folder under output-dir (default: P6)")
     parser.add_argument("--models", default="p6_hf", help="Model group/name list: p6, p6_hf, hf, smoke, or comma list")
-    parser.add_argument("--output-dir", default="./outputs", help="Base output directory")
+    parser.add_argument("--output-dir", default="./output/rt-detr", help="Base output directory")
     parser.add_argument("--coco-images-dir", default=None, help="Path to COCO val2017 image directory")
     parser.add_argument("--coco-root", default=None, help="Optional COCO root; val2017 is used if coco-images-dir is absent")
     parser.add_argument("--ann-file", default=None, help="Path to instances_val2017.json")
@@ -110,8 +115,8 @@ def parse_args() -> argparse.Namespace:
             "reduce-overhead = good for batch size 1 / launch overhead; "
             "max-autotune = slower compile, potentially faster inference."
         ))
-    parser.add_argument("--ort-onnx-dir", default="./onnx_models", help="Directory for exported RT-DETR ONNX graphs")
-    parser.add_argument("--ort-cache-dir", default="./outputs_ort_trt/cache", help="Directory for ORT TensorRT engine/timing caches")
+    parser.add_argument("--ort-onnx-dir", default="./output/rt-detr/onnx_models", help="Directory for exported RT-DETR ONNX graphs")
+    parser.add_argument("--ort-cache-dir", default="./output/rt-detr/ort_trt_cache", help="Directory for ORT TensorRT engine/timing caches")
     parser.add_argument("--ort-opset", type=int, default=18, help="ONNX opset used when auto-exporting RT-DETR")
     parser.add_argument("--ort-image-size", type=int, default=640, help="Static export size used by the RT-DETR image processor")
     parser.add_argument("--ort-no-auto-export", action="store_true", help="Require pre-exported ONNX files instead of exporting automatically")
@@ -273,7 +278,7 @@ def _create_empty_nvidia_notes(model_dir: Path) -> None:
     ndir = model_dir / "nvidia_profiles"
     ndir.mkdir(parents=True, exist_ok=True)
     note = (
-        "Run benchmark/run_nvidia_profilers.sh on the T4 machine to generate "
+        "Run utils/rt-detr/run_nvidia_profilers.sh on the T4 machine to generate "
         "nsys_benchmark.nsys-rep, nsys_stats.txt, ncu_benchmark.ncu-rep and "
         "ncu_summary.txt. If those files are absent, system_breakdown.csv uses "
         "torch.profiler estimates only.\n"

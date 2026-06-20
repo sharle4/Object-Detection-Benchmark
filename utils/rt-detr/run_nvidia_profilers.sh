@@ -4,19 +4,19 @@
 #
 # Examples:
 #   Baseline FP32 eager:
-#     PRECISION=fp32 TORCH_COMPILE=0 bash benchmark/run_nvidia_profilers.sh
+#     PRECISION=fp32 TORCH_COMPILE=0 bash utils/rt-detr/run_nvidia_profilers.sh
 #
 #   torch.compile FP32:
-#     PRECISION=fp32 TORCH_COMPILE=1 COMPILE_MODE=reduce-overhead bash benchmark/run_nvidia_profilers.sh
+#     PRECISION=fp32 TORCH_COMPILE=1 COMPILE_MODE=reduce-overhead bash utils/rt-detr/run_nvidia_profilers.sh
 #
 #   AMP FP16:
-#     PRECISION=amp_fp16 TORCH_COMPILE=0 bash benchmark/run_nvidia_profilers.sh
+#     PRECISION=amp_fp16 TORCH_COMPILE=0 bash utils/rt-detr/run_nvidia_profilers.sh
 # ==============================================================================
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${PROJECT_ROOT}"
 
 # ------------------------------------------------------------------------------
@@ -87,7 +87,7 @@ fi
 
 RUN_TAG="${RUN_TAG:-${MODEL_GROUP}_${PRECISION}_${COMPILE_TAG}}"
 
-OUTPUT_DIR="${OUTPUT_DIR:-./outputs}"
+OUTPUT_DIR="${OUTPUT_DIR:-./output/rt-detr}"
 OWNER="${OWNER:-P6_${RUN_TAG}}"
 
 NVIDIA_PROFILE_DIR="${OUTPUT_DIR}/${OWNER}/nvidia_profiles"
@@ -98,7 +98,7 @@ mkdir -p "${NVIDIA_PROFILE_DIR}"
 # ------------------------------------------------------------------------------
 
 NSYS_BENCH_CMD=(
-    python -m benchmark.benchmark
+    python -m utils.rt-detr.benchmark
     --owner "${OWNER}"
     --models "${MODEL_GROUP}"
     --coco-images-dir "${COCO_IMAGES_DIR}"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r "${SCRIPT_DIR}/requirements.txt"
 python - <<'PY'
 import torch
 print('torch =', torch.__version__)

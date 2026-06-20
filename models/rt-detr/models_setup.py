@@ -17,7 +17,9 @@ import torch.nn as nn
 from torch.profiler import record_function
 from torch.utils.hooks import RemovableHandle
 
-from benchmark.dataset import ImageSample
+from importlib import import_module
+
+ImageSample = import_module("utils.rt-detr.dataset").ImageSample
 
 # COCO 80-class contiguous ids -> official COCO category ids.
 COCO_CONTIGUOUS_TO_CATEGORY_ID: List[int] = [
@@ -478,7 +480,7 @@ def _make_ort_trt_builder(model_key: str) -> Callable[[torch.device, str, bool, 
     ) -> DetectionModelWrapper:
         if torch_compile:
             raise ValueError("torch.compile is only valid for the PyTorch runtime, not ONNX Runtime TensorRT EP.")
-        from benchmark.ort_trt_runtime import build_ort_trt_rtdetr
+        build_ort_trt_rtdetr = import_module("optim.rt-detr.ort_trt_runtime").build_ort_trt_rtdetr
 
         return build_ort_trt_rtdetr(model_key=model_key, device=device, precision=precision)
 

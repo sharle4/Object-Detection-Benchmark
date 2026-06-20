@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 import pandas as pd
 import torch
 
-from benchmark.dataset import ImageSample
+from .dataset import ImageSample
 
 
 def run_coco_map_evaluation(

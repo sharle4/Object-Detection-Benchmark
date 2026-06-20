@@ -11,23 +11,23 @@
 #   R18, R50 and R101 separately.
 #
 # Output per model:
-#   outputs/<OWNER>/<model_name>/nvidia_profiles/nsys_benchmark.nsys-rep
-#   outputs/<OWNER>/<model_name>/nvidia_profiles/nsys_stats.txt
-#   outputs/<OWNER>/<model_name>/nvidia_profiles/nsys_stdout.txt
-#   outputs/<OWNER>/<model_name>/nvidia_profiles/nsys_stderr.txt
+#   output/rt-detr/<OWNER>/<model_name>/nvidia_profiles/nsys_benchmark.nsys-rep
+#   output/rt-detr/<OWNER>/<model_name>/nvidia_profiles/nsys_stats.txt
+#   output/rt-detr/<OWNER>/<model_name>/nvidia_profiles/nsys_stdout.txt
+#   output/rt-detr/<OWNER>/<model_name>/nvidia_profiles/nsys_stderr.txt
 #
 # Example:
-#   PRECISION=fp32 OWNER=P6_ORT_TRT_FP32 bash benchmark/run_nvidia_profilers_ort_trt.sh
+#   PRECISION=fp32 OWNER=P6_ORT_TRT_FP32 bash utils/rt-detr/run_nvidia_profilers_ort_trt.sh
 #
 # One model only:
 #   PRECISION=fp32 OWNER=P6_ORT_TRT_R50_NSYS NSYS_MODELS=rtdetr_ort_trt_r50 \
-#     bash benchmark/run_nvidia_profilers_ort_trt.sh
+#     bash utils/rt-detr/run_nvidia_profilers_ort_trt.sh
 # ==============================================================================
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 cd "${PROJECT_ROOT}"
 
 # ------------------------------------------------------------------------------
@@ -37,12 +37,12 @@ cd "${PROJECT_ROOT}"
 COCO_IMAGES_DIR="${COCO_IMAGES_DIR:-/content/coco/val2017}"
 ANN_FILE="${COCO_ANN:-${ANN_FILE:-/content/coco/annotations/instances_val2017.json}}"
 
-OUTPUT_DIR="${OUTPUT_DIR:-./outputs}"
+OUTPUT_DIR="${OUTPUT_DIR:-./output/rt-detr}"
 OWNER="${OWNER:-P6_ORT_TRT_NSYS}"
 
 PRECISION="${PRECISION:-fp16}"              # fp32 or fp16
-ORT_ONNX_DIR="${ORT_ONNX_DIR:-./onnx_models}"
-ORT_CACHE_DIR="${ORT_CACHE_DIR:-./outputs_ort_trt/cache}"
+ORT_ONNX_DIR="${ORT_ONNX_DIR:-./output/rt-detr/onnx_models}"
+ORT_CACHE_DIR="${ORT_CACHE_DIR:-./output/rt-detr/ort_trt_cache}"
 
 SUBSET_SIZE="${SUBSET_SIZE:-2000}"
 SUBSET_SEED="${SUBSET_SEED:-42}"
@@ -147,7 +147,7 @@ make_common_cmd() {
     local skip_map="$4"
 
     local cmd=(
-        python -m benchmark.benchmark
+        python -m utils.rt-detr.benchmark
         --runtime ort_trt
         --models "$model"
         --precision "$PRECISION"

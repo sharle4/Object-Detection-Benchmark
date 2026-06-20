@@ -1,30 +1,15 @@
-# RT-DETR Profiling Suite
+# ProjectDSAI2026_2
 
-This version uses Hugging Face RT-DETR models and produces the summary files required
-for profiling and aggregation.
+The RT-DETR family code and run instructions are in:
 
-## Public model set
+```bash
+utils/rt-detr/README.md
+```
 
-| Short name | Checkpoint | Source |
-|---|---|---|
-| `rtdetr_hf_r18` | `PekingU/rtdetr_r18vd` | Hugging Face `transformers` |
-| `rtdetr_hf_r50` | `PekingU/rtdetr_r50vd` | Hugging Face `transformers` |
-| `rtdetr_hf_r101` | `PekingU/rtdetr_r101vd` | Hugging Face `transformers` |
+Quick smoke test from the repository root:
 
-The groups `p6`, `p6_hf`, and `hf` all resolve to these three models.
+```bash
+python -m utils.rt-detr.benchmark --dry-run --models smoke --bench-iters 1 --warmup-iters 1 --skip-profiler --skip-map --skip-viz --no-zip --output-dir ./output/rt-detr_smoke
+```
 
-## Protocol implemented
-
-- COCO val2017 fixed subset, default 2000 images, seed 42.
-- Batch size 1.
-- 50 warmup iterations.
-- 1000 CUDA Event timed iterations.
-- torch.profiler traces kept per model.
-- Per-model files: `config.yaml`, `latencies.csv`, `summary.csv`,
-  `submodules.csv`, `backbone_ops.csv`, `kernels.csv`,
-  `system_breakdown.csv`, `map.csv`, trace JSON, and charts.
-- Aggregated files under `outputs/P6/results/`.
-
-## How to Run
-
-Download the rtdetr_colab notebook and import into google colab. Follow the instructions in the notebook to setup and profile the models in google colab using its T4 runtime.
+Backward-compatible benchmark wrappers remain under `benchmark/`.

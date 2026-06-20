@@ -35,7 +35,7 @@ REQUIRED_AGG_FILES = [
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    p.add_argument("--outputs", default="./outputs")
+    p.add_argument("--outputs", default="./output/rt-detr")
     p.add_argument("--owner", default="P6")
     p.add_argument("--models", default=None, help="Comma-separated model short names. Default: discover folders.")
     p.add_argument("--allow-dry-run", action="store_true")
