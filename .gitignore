@@ -1,3 +1,2 @@
 __pycache__/
-outputs/two_heads_cnn/*/*/tensorboard
-outputs/
+outputs/two_stages_cnn/*/*/tensorboard

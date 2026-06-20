@@ -1,0 +1,440 @@
+
+==================================================
+ Démarrage du pipeline pour : faster_rcnn_r50 (Opt: amp_compile)
+==================================================
+
+[Phase 1] Setup & Data Loading
+[Opt] PyTorch AMP + torch.compile...
+loading annotations into memory...
+Done (t=0.78s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 50 itérations...
+Warmup:   0% 0/50 [00:00<?, ?it/s]W0605 00:58:07.874000 30289 torch/_logging/_internal.py:1279] [3/0] Profiler record function <class 'torch.autograd.profiler.record_function'> will be ignored
+W0605 00:58:14.625000 30289 torch/_inductor/utils.py:1731] [6/0] Not enough SMs to use max_autotune_gemm mode
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0] Graph break from `Tensor.item()`, consider setting:
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]     torch._dynamo.config.capture_scalar_outputs = True
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0] or:
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]     env TORCHDYNAMO_CAPTURE_SCALAR_OUTPUTS=1
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0] to include these operations in the captured graph.
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0] 
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0] Graph break: from user code at:
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/models/detection/roi_heads.py", line 772, in forward
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]     box_features = self.box_roi_pool(features, proposals, image_shapes)
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/ops/poolers.py", line 310, in forward
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]     self.scales, self.map_levels = _setup_scales(
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/ops/poolers.py", line 122, in _setup_scales
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]     scales = [_infer_scale(feat, original_input_shape) for feat in features]
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/ops/poolers.py", line 104, in _infer_scale
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0]     scale = 2 ** float(torch.tensor(approx_scale).log2().round())
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0] 
+W0605 00:58:29.324000 30289 torch/_dynamo/variables/tensor.py:1379] [26/0] 
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+Warmup:   2% 1/50 [00:39<32:13, 39.46s/it]W0605 00:59:00.928000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.931000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.933000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.936000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.938000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.940000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.942000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.943000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.945000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.982000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.984000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.986000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.990000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.992000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.994000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:00.998000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.000000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.002000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.004000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.007000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.008000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.010000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.012000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.013000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.122000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.124000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.126000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.130000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.133000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.134000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.139000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.141000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.143000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.148000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.150000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.151000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.154000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.156000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.157000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.159000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.161000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.163000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.276000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.278000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.280000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.285000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.289000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.291000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.295000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.297000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.299000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.303000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.306000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.307000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.312000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.314000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.316000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.321000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.323000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.324000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.327000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.329000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.330000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.332000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.334000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.336000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.464000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.467000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.470000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.475000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.477000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.479000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.486000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.489000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.490000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.493000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.496000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.497000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.500000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.503000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.504000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.507000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.510000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.511000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.515000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.517000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.519000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.522000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.524000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.526000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.529000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.531000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.533000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.536000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.538000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.540000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.542000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.545000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.547000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.558000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.560000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.562000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.565000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.568000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.570000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.573000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.575000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.578000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.582000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.585000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.586000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.589000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.592000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.593000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.596000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.599000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.600000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.604000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.606000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.608000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.611000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.613000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.615000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:01.618000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.620000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.622000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.625000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.628000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.630000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.633000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.635000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:01.637000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 00:59:02.373000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 00:59:02.375000 30289 torch/utils/_sympy/interp.py:179] [6/1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+Warmup: 100% 50/50 [02:08<00:00,  2.57s/it]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 2000 images...
+Latence:  90% 1803/2000 [01:00<00:05, 35.67it/s]/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+Latence: 100% 2000/2000 [01:07<00:00, 29.58it/s]
+[Latence] P50: 24.67ms | P90: 34.13ms | P99: 70.27ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+mAP Inference: 100% 2000/2000 [01:01<00:00, 32.36it/s]
+Loading and preparing results...
+DONE (t=0.92s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=5.00s).
+Accumulating evaluation results...
+DONE (t=1.01s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.131
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.204
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.141
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.066
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.146
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.201
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.109
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.164
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.171
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.089
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.187
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.245
+[mAP] Résultat mAP: 0.1307
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 100 images...
+/usr/local/lib/python3.12/dist-packages/torch/profiler/profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+Macro Profiling: 100% 100/100 [00:05<00:00, 19.63it/s]
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph ffrdeu43jqck6ofhmlmosb6thale...         0.00%       0.000us         0.00%       0.000us       0.000us        1.850s        93.86%        1.850s      18.498ms           100  
+                             Torch-Compiled Region: 1/1         0.17%       8.581ms        47.27%        2.337s      23.370ms       0.000us         0.00%        1.028s      10.276ms           100  
+                             Torch-Compiled Region: 0/4         0.23%      11.152ms        42.84%        2.118s      46.042ms       0.000us         0.00%     846.786ms      18.408ms            46  
+                            Torch-Compiled Region: 12/1         0.15%       7.284ms        44.77%        2.213s      22.132ms       0.000us         0.00%     833.111ms       8.331ms           100  
+                             Torch-Compiled Region: 0/2         0.15%       7.216ms        37.14%        1.836s      45.905ms       0.000us         0.00%     780.384ms      19.510ms            40  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 4.943s
+Self CUDA time total: 1.971s
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs/faster_rcnn_r50_amp_compile_results.json
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+-> Graphique exporté : outputs/charts/faster_rcnn_r50_amp_compile_macro.png
+
+==================================================
+ Démarrage du pipeline pour : faster_rcnn_r50_v2 (Opt: amp_compile)
+==================================================
+
+[Phase 1] Setup & Data Loading
+[Opt] PyTorch AMP + torch.compile...
+loading annotations into memory...
+Done (t=0.55s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 50 itérations...
+Warmup:   0% 0/50 [00:00<?, ?it/s]W0605 01:03:33.503000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 01:03:33.506000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 01:03:33.508000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 01:03:33.614000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.617000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.619000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.727000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.729000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.731000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.846000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.849000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.851000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.858000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 01:03:33.860000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 01:03:33.863000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 01:03:33.867000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.869000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.871000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.874000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.876000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.877000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.880000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.882000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:33.884000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[1, int_oo], VR[-1, -1]])
+W0605 01:03:34.830000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+W0605 01:03:34.892000 30289 torch/utils/_sympy/interp.py:179] [6/2_1] failed while executing pow_by_natural([VR[2, int_oo], VR[-1, -1]])
+Warmup: 100% 50/50 [01:41<00:00,  2.03s/it]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 2000 images...
+Latence: 100% 2000/2000 [01:39<00:00, 20.03it/s]
+[Latence] P50: 44.34ms | P90: 54.17ms | P99: 64.82ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+mAP Inference: 100% 2000/2000 [01:45<00:00, 18.95it/s]
+Loading and preparing results...
+DONE (t=0.10s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=7.34s).
+Accumulating evaluation results...
+DONE (t=1.16s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.174
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.249
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.190
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.109
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.198
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.231
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.140
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.211
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.220
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.145
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.239
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.272
+[mAP] Résultat mAP: 0.1742
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 100 images...
+Macro Profiling: 100% 100/100 [00:06<00:00, 15.62it/s]
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph fac7ehgq4w6n7hszz6nmdcqzix3a...         0.00%       0.000us         0.00%       0.000us       0.000us        2.238s        79.30%        2.238s      22.377ms           100  
+                            Torch-Compiled Region: 12/1         0.11%       7.009ms        49.00%        3.075s      30.748ms       0.000us         0.00%        1.843s      18.429ms           100  
+                                      aten::convolution         1.24%      77.779ms        15.77%     989.617ms     116.425us       0.000us         0.00%        1.692s     199.035us          8500  
+                                     aten::_convolution         1.56%      97.882ms        14.53%     911.837ms     107.275us       0.000us         0.00%        1.692s     199.035us          8500  
+                                aten::cudnn_convolution         9.05%     567.987ms        12.97%     813.955ms      95.759us        1.688s        59.81%        1.692s     199.035us          8500  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 6.275s
+Self CUDA time total: 2.822s
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs/faster_rcnn_r50_v2_amp_compile_results.json
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+-> Graphique exporté : outputs/charts/faster_rcnn_r50_v2_amp_compile_macro.png
+
+==================================================
+ Démarrage du pipeline pour : mask_rcnn_r50 (Opt: amp_compile)
+==================================================
+
+[Phase 1] Setup & Data Loading
+[Opt] PyTorch AMP + torch.compile...
+loading annotations into memory...
+Done (t=0.56s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 50 itérations...
+Warmup:   0% 0/50 [00:00<?, ?it/s]W0605 01:09:22.364000 30289 torch/_dynamo/convert_frame.py:1743] [37/8] torch._dynamo hit config.recompile_limit (8)
+W0605 01:09:22.364000 30289 torch/_dynamo/convert_frame.py:1743] [37/8]    function: 'roi_align' (/usr/local/lib/python3.12/dist-packages/torchvision/ops/roi_align.py:203)
+W0605 01:09:22.364000 30289 torch/_dynamo/convert_frame.py:1743] [37/8]    last reason: 37/7: ___as_tensor(spatial_scale).item() == 0.25  # (unknown source ___as_tensor(spatial_scale).item(), please file a bug)
+W0605 01:09:22.364000 30289 torch/_dynamo/convert_frame.py:1743] [37/8] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W0605 01:09:22.364000 30289 torch/_dynamo/convert_frame.py:1743] [37/8] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+Warmup:  16% 8/50 [00:38<03:40,  5.25s/it]W0605 01:09:57.749000 30289 torch/_dynamo/convert_frame.py:1743] [48/8] torch._dynamo hit config.recompile_limit (8)
+W0605 01:09:57.749000 30289 torch/_dynamo/convert_frame.py:1743] [48/8]    function: 'paste_masks_in_image' (/usr/local/lib/python3.12/dist-packages/torchvision/models/detection/roi_heads.py:486)
+W0605 01:09:57.749000 30289 torch/_dynamo/convert_frame.py:1743] [48/8]    last reason: 48/7: tensor 'boxes' size mismatch at index 0. expected 100, actual 5
+W0605 01:09:57.749000 30289 torch/_dynamo/convert_frame.py:1743] [48/8] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W0605 01:09:57.749000 30289 torch/_dynamo/convert_frame.py:1743] [48/8] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+Warmup:  28% 14/50 [00:39<00:39,  1.11s/it]W0605 01:09:58.288000 30289 torch/_dynamo/convert_frame.py:1743] [0/8] torch._dynamo hit config.recompile_limit (8)
+W0605 01:09:58.288000 30289 torch/_dynamo/convert_frame.py:1743] [0/8]    function: 'forward' (/usr/local/lib/python3.12/dist-packages/torchvision/models/detection/generalized_rcnn.py:53)
+W0605 01:09:58.288000 30289 torch/_dynamo/convert_frame.py:1743] [0/8]    last reason: 0/5: max(1, math.trunc(32.0*torch.sym_float(math.ceil(((torch.sym_float(math.trunc(min(640 / max(images[0].size()[1], images[0].size()[2]), 640 / min(images[0].size()[1], images[0].size()[2]))*torch.sym_float(images[0].size()[2])))) / 32.0))))) == math.trunc(min(640 / max(images[0].size()[1], images[0].size()[2]), 640 / min(images[0].size()[1], images[0].size()[2]))*torch.sym_float(images[0].size()[2]))  # batched_imgs[i, : img.shape[0], : img.shape[1], : img.shape[2]].copy_(img)  # torchvision/models/detection/transform.py:253 in batch_images (_meta_registrations.py:516 in meta_copy_)
+W0605 01:09:58.288000 30289 torch/_dynamo/convert_frame.py:1743] [0/8] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W0605 01:09:58.288000 30289 torch/_dynamo/convert_frame.py:1743] [0/8] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+Warmup: 100% 50/50 [00:42<00:00,  1.18it/s]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 2000 images...
+Latence: 100% 2000/2000 [02:21<00:00, 14.16it/s]
+[Latence] P50: 55.43ms | P90: 116.74ms | P99: 173.66ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+mAP Inference: 100% 2000/2000 [02:26<00:00, 13.65it/s]
+Loading and preparing results...
+DONE (t=0.10s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=5.92s).
+Accumulating evaluation results...
+DONE (t=1.12s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.134
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.204
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.143
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.066
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.147
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.203
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.113
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.168
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.174
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.088
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.191
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.247
+[mAP] Résultat mAP: 0.1336
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 100 images...
+Macro Profiling: 100% 100/100 [00:12<00:00,  8.22it/s]
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+## Call CompiledFxGraph ffrdeu43jqck6ofhmlmosb6thale...         0.00%       0.000us         0.00%       0.000us       0.000us        1.969s        57.71%        1.969s      19.685ms           100  
+                            Torch-Compiled Region: 12/2         0.05%       5.550ms        63.28%        7.567s      92.277ms       0.000us         0.00%        1.540s      18.780ms            82  
+                             Torch-Compiled Region: 0/6         0.08%       9.483ms        43.51%        5.203s     113.099ms       0.000us         0.00%        1.454s      31.612ms            46  
+                             Torch-Compiled Region: 1/1         0.08%       9.134ms        21.36%        2.554s      25.545ms       0.000us         0.00%        1.415s      14.148ms           100  
+                                      aten::convolution         0.71%      85.351ms         9.17%        1.096s     133.714us       0.000us         0.00%        1.412s     172.163us          8200  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 11.957s
+Self CUDA time total: 3.411s
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs/mask_rcnn_r50_amp_compile_results.json
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+-> Graphique exporté : outputs/charts/mask_rcnn_r50_amp_compile_macro.png

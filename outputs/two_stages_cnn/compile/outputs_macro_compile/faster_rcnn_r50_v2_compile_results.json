@@ -1,0 +1,19 @@
+{
+    "model_name": "faster_rcnn_r50_v2_compile",
+    "hardware": "T4",
+    "metrics": {
+        "mAP": 0.17422202528156572,
+        "latency_ms": {
+            "p50": 90.85318756103516,
+            "p90": 99.36889266967773,
+            "p99": 110.27668235778809
+        }
+    },
+    "macro_profiling_ms": {
+        "backbone": 0.0,
+        "fpn": 0.0,
+        "rpn": 0.0,
+        "roi_head": 0.0,
+        "post_process": 0.0
+    }
+}
