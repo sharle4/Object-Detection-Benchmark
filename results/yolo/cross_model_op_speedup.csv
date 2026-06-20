@@ -1,0 +1,7 @@
+op_type,avg_factor_amp,avg_factor_compile,avg_factor_trt,n_models_amp,n_models_compile,n_models_trt,trt_profiler
+Conv1x1,1.312,1.839,2.156,5,2,1,IProfiler
+Conv3x3,1.913,2.086,TRT: single fused engine,5,2,0,IProfiler
+Conv_total,1.645,1.997,3.056,5,2,6,IProfiler
+MaxPool2d,1.368,1.535,2.647,5,2,4,IProfiler
+SiLU,2.224,2.09,4.529,5,2,2,IProfiler
+Upsample,0.745,,0.917,1,0,1,IProfiler
