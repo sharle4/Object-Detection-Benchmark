@@ -30,22 +30,16 @@ def _load_model(model_name: str) -> torch.nn.Module:
     return importlib.import_module(f"models.detr.{model_name}.load").load_model()
 
 
-def _get_input(size: int = 640):
-    # 640x640 = the Part 1 / report protocol (Section 2). get_fixed_image is
-    # DETR-preprocessed to 800x1067, so resize to square to match Table 8.
-    import torch.nn.functional as F
-
+def _get_input():
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     try:
         from utils.coco_loader import get_fixed_image
 
-        x = get_fixed_image().to(dev)
-        if tuple(x.shape[-2:]) != (size, size):
-            x = F.interpolate(x, size=(size, size), mode="bilinear", align_corners=False)
-        return x, f"get_fixed_image resized to {size}x{size}"
+        x = get_fixed_image()
+        return x.to(dev), "utils.coco_loader.get_fixed_image"
     except Exception as e:  # noqa: BLE001
-        print(f"[input] get_fixed_image unavailable ({e!r}); using random {size}x{size}")
-        return torch.randn(1, 3, size, size, device=dev), f"random {size}x{size}"
+        print(f"[input] get_fixed_image unavailable ({e!r}); using random 1x3x640x640")
+        return torch.randn(1, 3, 640, 640, device=dev), "random 1x3x640x640"
 
 
 def _bench(model, x):
