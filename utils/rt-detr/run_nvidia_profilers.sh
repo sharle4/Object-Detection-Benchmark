@@ -157,7 +157,7 @@ if [[ "${RUN_NSYS}" == "1" ]]; then
                 -f true \
                 --sample=none \
                 --cpuctxsw=none \
-                --stats=false \
+                --stats=true \
                 -- "${NSYS_BENCH_CMD[@]}" \
                 > "${NVIDIA_PROFILE_DIR}/${RUN_TAG}_nsys_stdout.txt" \
                 2> "${NVIDIA_PROFILE_DIR}/${RUN_TAG}_nsys_stderr.txt"
