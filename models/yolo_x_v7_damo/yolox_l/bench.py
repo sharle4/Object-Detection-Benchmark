@@ -5,11 +5,11 @@ import torch
 
 from utils.loop_bench import benchmark_inference
 from utils.coco_eval import evaluate_map
-from models.yolo._yolo_coco_dataset import COCO_80_TO_91, get_coco_val_subset_yolo
-from models.yolo.yolox_l.load import MODEL_ID, load_model
+from models.yolo_x_v7_damo._yolo_coco_dataset import COCO_80_TO_91, get_coco_val_subset_yolo
+from models.yolo_x_v7_damo.yolox_l.load import MODEL_ID, load_model
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo"
 OUT_NAME = "yolox_l"
 
 

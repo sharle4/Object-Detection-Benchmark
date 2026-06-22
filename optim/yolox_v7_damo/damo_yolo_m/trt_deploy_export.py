@@ -29,7 +29,7 @@ passes no `--end2end`, i.e. `nms=False`). With `head.nms = False`:
 TensorRT then does what it does for every model: folds Conv+BN+activation into one
 tuned myelin kernel, picks per-shape FP16 Tensor-Core tactics, and collapses the
 whole graph into a single engine launch (killing DAMO's ~33% per-kernel CPU launch
-overhead). See `optim/yolo/shared/tensorrt_wrapper.py`.
+overhead). See `optim/yolox_v7_damo/shared/tensorrt_wrapper.py`.
 
 Output-structure caveat (read before trusting any mAP)
 ------------------------------------------------------
@@ -50,7 +50,7 @@ single fused engine, so its per-op profile is the honest `TRT_fused_engine`
 placeholder row (a fused engine has no per-op decomposition).
 
 Run from the repo root (Colab T4, after the standalone `tensorrt` + `onnx` install):
-    python -m optim.yolo.damo_yolo_m.trt_deploy_export
+    python -m optim.yolox_v7_damo.damo_yolo_m.trt_deploy_export
 """
 from __future__ import annotations
 
@@ -65,12 +65,12 @@ import torch
 
 # Frozen project infrastructure (loop_bench / dataset generated at runtime on Colab).
 from utils.loop_bench import benchmark_inference
-from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
-from models.yolo.damo_yolo_m.load import load_model
+from models.yolo_x_v7_damo._yolo_coco_dataset import get_coco_val_subset_yolo
+from models.yolo_x_v7_damo.damo_yolo_m.load import load_model
 # Shared optimization bricks — imported DIRECTLY (shared/__init__.py is frozen),
 # exactly like every optimize.py.
-from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
-from optim.yolo.shared.stage_profiler import (
+from optim.yolox_v7_damo.shared.tensorrt_wrapper import TensorRTWrapper
+from optim.yolox_v7_damo.shared.stage_profiler import (
     profile_stage_ops, profile_trt_stage_ops, compute_speedup_factors)
 
 OUT_NAME = "damo_yolo_m"
@@ -78,10 +78,10 @@ OWNER = "jesussebastian"
 STAGE_NAME = "trt_deploy"  # stage_ops/<STAGE_NAME>_ops.csv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized"
 STAGE_DIR = RESULTS_DIR / OUT_NAME              # per-model stage_ops/ + factors live here
 STAGE_OPS_DIR = STAGE_DIR / "stage_ops"
-LOAD_PY = PROJECT_ROOT / "models" / "yolo" / OUT_NAME / "load.py"
+LOAD_PY = PROJECT_ROOT / "models" / "yolo_x_v7_damo" / OUT_NAME / "load.py"
 
 ONNX_PATH = STAGE_DIR / "damo_deploy.onnx"
 ENGINE_PATH = STAGE_DIR / "engine_deploy_fp16.trt"  # distinct from any canonical engine
@@ -175,7 +175,7 @@ def _read_baseline_mean_ms() -> tuple[float, str]:
         except Exception:  # noqa: BLE001 — fall through to the next source
             pass
     # 2) results/yolo/damo_yolo_m_baseline.json
-    base_json = PROJECT_ROOT / "results" / "yolo" / f"{OUT_NAME}_baseline.json"
+    base_json = PROJECT_ROOT / "results" / "yolox_v7_damo" / f"{OUT_NAME}_baseline.json"
     if base_json.exists():
         try:
             data = json.loads(base_json.read_text())

@@ -2,14 +2,14 @@
 
 Each bench is launched as a subprocess so a crash in one model does not abort
 the others. Per-model JSONs are written by the individual bench.py scripts into
-`results/yolo/`; this aggregator reads them back and emits:
+`results/yolox_v7_damo/`; this aggregator reads them back and emits:
 
-    results/yolo/baseline_yolo_family.csv  -- one row per successful model
-    results/yolo/baseline_log.txt          -- combined stdout/stderr per model
+    results/yolox_v7_damo/baseline_yolo_family.csv  -- one row per successful model
+    results/yolox_v7_damo/baseline_log.txt          -- combined stdout/stderr per model
 
 Invoke from repo root:
 
-    python -m models.yolo.run_all_baselines
+    python -m models.yolo_x_v7_damo.run_all_baselines
 """
 import csv
 import json
@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo"
 CSV_PATH = RESULTS_DIR / "baseline_yolo_family.csv"
 LOG_PATH = RESULTS_DIR / "baseline_log.txt"
 
@@ -41,7 +41,7 @@ CSV_COLUMNS = [
 
 
 def _run_one(model: str, log_file) -> bool:
-    cmd = [sys.executable, "-m", f"models.yolo.{model}.bench"]
+    cmd = [sys.executable, "-m", f"models.yolo_x_v7_damo.{model}.bench"]
     header = f"\n===== {datetime.now().isoformat(timespec='seconds')}  {' '.join(cmd)} =====\n"
     print(header.strip())
     log_file.write(header)

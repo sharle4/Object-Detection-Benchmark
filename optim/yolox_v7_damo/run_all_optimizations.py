@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized"
 CSV_PATH = RESULTS_DIR / "optimization_summary.csv"
 LOG_PATH = RESULTS_DIR / "optimization_log.txt"
 CROSS_OP_CSV = RESULTS_DIR / "cross_model_op_speedup.csv"
@@ -292,7 +292,7 @@ def main() -> None:
     # op_latency_sequential_ALL.csv). Built from the same stage_ops CSVs via the
     # torch-free recompute helper, so it never re-profiles and never aborts the run.
     try:
-        from optim.yolo.recompute_op_tables import build_cross_model
+        from optim.yolox_v7_damo.recompute_op_tables import build_cross_model
         build_cross_model()
     except Exception as e:  # noqa: BLE001 — table aggregation must not fail the run
         print(f"cross-model sequential table skipped: {e!r}")

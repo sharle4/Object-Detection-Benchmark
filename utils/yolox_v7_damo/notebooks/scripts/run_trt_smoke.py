@@ -1,6 +1,6 @@
 """TensorRT smoke test / diagnostic (notebook 05 optC-trt-smoke cell).
 
-Walks the EXACT optim.yolo.shared.tensorrt_wrapper code path for ONE model (yolox_m,
+Walks the EXACT optim.yolox_v7_damo.shared.tensorrt_wrapper code path for ONE model (yolox_m,
 the smallest) one boundary at a time and stops at the first failure, printing the full
 traceback inline — so you can see WHERE the TRT stage dies without downloading the JSON
 that run_all_optimizations buries the traceback in. Then STEP 6 surfaces DAMO-YOLO's TRT
@@ -101,7 +101,7 @@ def _yolox_walk():
     _step("1  load_model(yolox_m) + example input (1,3,640,640)")
     model = x = None
     try:
-        from models.yolo.yolox_m.load import load_model
+        from models.yolo_x_v7_damo.yolox_m.load import load_model
         model = load_model().eval()
         dev = next(model.parameters()).device
         x = torch.randn(1, 3, 640, 640, device=dev).contiguous().float()
@@ -111,7 +111,7 @@ def _yolox_walk():
 
     # === STEP 2: ONNX export -- exact replica of tensorrt_wrapper._export_onnx =
     _step("2  torch.onnx.export(..., opset=17, dynamo=False)   [the suspected break]")
-    onnx_path = PROJECT_ROOT / "results" / "yolo" / "optimized" / "_smoke_export.onnx"
+    onnx_path = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized" / "_smoke_export.onnx"
     onnx_ok = False
     if model is not None:
         onnx_path.parent.mkdir(parents=True, exist_ok=True)
@@ -231,7 +231,7 @@ def _damo_diagnosis():
     _step("6  DAMO-YOLO TRT failure diagnosis")
     damo_verdict = "DAMO-YOLO TRT: (diagnosis did not complete)"
 
-    dj = PROJECT_ROOT / "results" / "yolo" / "optimized" / "damo_yolo_m.json"
+    dj = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized" / "damo_yolo_m.json"
     if dj.exists():
         try:
             payload = _json.loads(dj.read_text())
@@ -254,11 +254,11 @@ def _damo_diagnosis():
         print(f"  {dj} not found -- run Option C (run_all_optimizations) first to capture it.")
 
     _step("6a  torch.onnx.export(damo_yolo_m, opset=17)   [fix validation: head.nms=False]")
-    damo_onnx = PROJECT_ROOT / "results" / "yolo" / "optimized" / "_damo_smoke_export.onnx"
+    damo_onnx = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized" / "_damo_smoke_export.onnx"
     damo_onnx.parent.mkdir(parents=True, exist_ok=True)
     damo_export_ok = False
     try:
-        from models.yolo.damo_yolo_m.load import load_model as damo_load
+        from models.yolo_x_v7_damo.damo_yolo_m.load import load_model as damo_load
         damo_model = damo_load().eval()
         # THE FIX (mirrors optim/yolo/damo_yolo_m/optimize.py::_tensorrt_stage and
         # DAMO's own tools/converter.py): with head.nms=True the eval forward returns a

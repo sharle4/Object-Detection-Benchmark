@@ -21,7 +21,7 @@ must NOT re-fuse. Confirmed in Phase 0 (Q3).
 Hardware: NVIDIA T4. Batch=1. FP32 input -> optimized forward -> FP32 output.
 
 Run from the repo root (Colab):
-    python -m optim.yolo.yolov7x.optimize
+    python -m optim.yolox_v7_damo.yolov7x.optimize
 """
 from __future__ import annotations
 
@@ -36,21 +36,21 @@ import torch
 
 from utils.loop_bench import benchmark_inference
 from utils.coco_eval import evaluate_map
-from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
-from models.yolo.yolov7x.load import MODEL_ID, load_model
-from models.yolo.yolov7x.bench import yolov7_adapter
-from optim.yolo.shared import AMPWrapper
-from optim.yolo.shared.compile_util import attempt_compile, compile_stage_meta
-from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
-from optim.yolo.shared.stage_profiler import (
+from models.yolo_x_v7_damo._yolo_coco_dataset import get_coco_val_subset_yolo
+from models.yolo_x_v7_damo.yolov7x.load import MODEL_ID, load_model
+from models.yolo_x_v7_damo.yolov7x.bench import yolov7_adapter
+from optim.yolox_v7_damo.shared import AMPWrapper
+from optim.yolox_v7_damo.shared.compile_util import attempt_compile, compile_stage_meta
+from optim.yolox_v7_damo.shared.tensorrt_wrapper import TensorRTWrapper
+from optim.yolox_v7_damo.shared.stage_profiler import (
     profile_stage_ops, profile_trt_stage_ops, compute_speedup_factors,
     build_sequential_latency_table)
 
 OUT_NAME = "yolov7x"
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
-BASELINE_JSON = PROJECT_ROOT / "results" / "yolo" / f"{OUT_NAME}.json"
-LOAD_PY = PROJECT_ROOT / "models" / "yolo" / OUT_NAME / "load.py"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized"
+BASELINE_JSON = PROJECT_ROOT / "results" / "yolox_v7_damo" / f"{OUT_NAME}.json"
+LOAD_PY = PROJECT_ROOT / "models" / "yolo_x_v7_damo" / OUT_NAME / "load.py"
 ENGINE_CACHE = RESULTS_DIR / OUT_NAME / "engine_fp16.trt"
 OWNER       = "jesussebastian"
 STAGE_DIR   = RESULTS_DIR / OUT_NAME           # per-model stage_ops/ + factors live here

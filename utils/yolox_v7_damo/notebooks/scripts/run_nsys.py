@@ -2,7 +2,7 @@
 
 Spawns one nsys subprocess per model, queries `nsys stats` for CUDA kernel + memcpy
 timings, classifies kernel names into op buckets (Conv / Norm / Activation / ...) and
-writes two charts to results/yolo/:
+writes two charts to results/yolox_v7_damo/:
     {model}_nsys_kernel_breakdown.png     -- per-model GPU time by op type
     backbone_device_attribution_nsys.png  -- GPU compute vs GPU memcpy per model
 Each per-model PNG is also copied into outputs/jesussebastian/<model>/charts/ and the
@@ -51,7 +51,7 @@ PROFILE_MODELS = ["yolox_m", "yolox_l", "yolox_x", "yolov7", "yolov7x", "damo_yo
 N_WARMUP_NSYS = 20
 N_ITERS_NSYS = 50
 OWNER = "jesussebastian"
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo"
 OUTPUTS_ROOT = PROJECT_ROOT / "outputs" / OWNER
 
 # CUDA kernel name -> op bucket. cuDNN conv kernels carry 'conv'/'winograd'/'scudnn'/
@@ -74,7 +74,7 @@ SCRIPT_TPL = (
     "import sys, torch, importlib\n"
     "sys.path.insert(0, {root!r})\n"
     "try:\n"
-    "    load_model = importlib.import_module('models.yolo.{model}.load').load_model\n"
+    "    load_model = importlib.import_module('models.yolo_x_v7_damo.{model}.load').load_model\n"
     "    model = load_model()\n"
     "    model.eval()\n"
     "    target = model.backbone if hasattr(model, 'backbone') else model\n"

@@ -39,7 +39,7 @@ def _project_root() -> Path:
 
 PROJECT_ROOT = _project_root()
 OWNER = "jesussebastian"
-OPTIMIZED_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
+OPTIMIZED_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized"
 DELIVER_DIR = PROJECT_ROOT / "outputs" / OWNER / "_optimization_results"
 
 _ARTIFACT_GLOBS = ("*.onnx", "*.onnx.data", "*.trt", "*.trt.ep", "*.ep",

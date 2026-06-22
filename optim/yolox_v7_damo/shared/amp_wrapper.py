@@ -96,7 +96,7 @@ if __name__ == "__main__":
     # Bench bare vs AMP-wrapped YOLOX-m and print the speedup.
     import torch
 
-    from models.yolo.yolox_m.load import load_model
+    from models.yolo_x_v7_damo.yolox_m.load import load_model
     from utils.loop_bench import benchmark_inference
 
     model = load_model()

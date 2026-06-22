@@ -26,10 +26,10 @@ Side effects: mutates only a freshly-loaded in-memory model and writes only thro
 artifacts (a /tmp ONNX + the deploy engine cache that trt_deploy_export.py also uses).
 It does NOT touch trt_deploy_export.py, optimize.py, load.py, bench.py,
 shared/__init__.py, or any frozen file. TensorRTWrapper is imported DIRECTLY from
-optim.yolo.shared.tensorrt_wrapper, exactly like every optimize.py.
+optim.yolox_v7_damo.shared.tensorrt_wrapper, exactly like every optimize.py.
 
 Run from the repo root (Colab T4, after the standalone `tensorrt` + `onnx` install):
-    python -m optim.yolo.damo_yolo_m.trt_deploy_smoke
+    python -m optim.yolox_v7_damo.damo_yolo_m.trt_deploy_smoke
 """
 from __future__ import annotations
 
@@ -42,11 +42,11 @@ import numpy as np
 import torch
 
 # Frozen project infrastructure (dataset module is generated at runtime on Colab).
-from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
-from models.yolo.damo_yolo_m.load import load_model
+from models.yolo_x_v7_damo._yolo_coco_dataset import get_coco_val_subset_yolo
+from models.yolo_x_v7_damo.damo_yolo_m.load import load_model
 # Shared optimization brick — imported DIRECTLY (shared/__init__.py is frozen),
 # exactly like every optimize.py and trt_deploy_export.py.
-from optim.yolo.shared.tensorrt_wrapper import TensorRTWrapper
+from optim.yolox_v7_damo.shared.tensorrt_wrapper import TensorRTWrapper
 
 # DAMO-YOLO preprocessing: RGB kept in [0, 255], no mean/std — matches bench.py.
 PREPROC = dict(channel_order="rgb", scale=1.0)
@@ -54,8 +54,8 @@ PREPROC = dict(channel_order="rgb", scale=1.0)
 # Mirror trt_deploy_export.py exactly so STEP 5 reuses the same engine cache / freshness
 # check ("call TensorRTWrapper exactly as trt_deploy_export.py does").
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-LOAD_PY = PROJECT_ROOT / "models" / "yolo" / "damo_yolo_m" / "load.py"
-ENGINE_PATH = (PROJECT_ROOT / "results" / "yolo" / "optimized"
+LOAD_PY = PROJECT_ROOT / "models" / "yolo_x_v7_damo" / "damo_yolo_m" / "load.py"
+ENGINE_PATH = (PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized"
                / "damo_yolo_m" / "engine_deploy_fp16.trt")
 ONNX_PATH = Path("/tmp/damo_deploy_smoke.onnx")
 

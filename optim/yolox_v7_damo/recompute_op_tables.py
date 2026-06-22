@@ -39,7 +39,7 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent          # optim/yolo
 _SHARED = _HERE / "shared"
 PROJECT_ROOT = _HERE.parents[1]                  # repo root
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo" / "optimized"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo" / "optimized"
 OWNER = "jesussebastian"
 
 _PER_MODEL_FILES = ("op_speedup_factors.csv", "op_speedup_factors_meta.csv",

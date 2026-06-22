@@ -39,7 +39,7 @@ def _project_root() -> Path:
 
 PROJECT_ROOT = _project_root()
 OWNER = "jesussebastian"
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo"
 PROTOCOL_MODELS = ["yolox_m", "yolox_l", "yolox_x", "damo_yolo_m", "yolov7", "yolov7x"]
 
 

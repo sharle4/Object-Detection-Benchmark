@@ -111,7 +111,7 @@ if __name__ == "__main__":
     # and the forward output shape is unchanged.
     import torch
 
-    from models.yolo.yolox_m.load import load_model
+    from models.yolo_x_v7_damo.yolox_m.load import load_model
 
     model = load_model()
     device = next(model.parameters()).device

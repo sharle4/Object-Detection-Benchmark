@@ -1,6 +1,6 @@
 """Option B / step 1 — run all six FP32 baseline benches.
 
-Thin orchestration around `python -m models.yolo.run_all_baselines` (the real model
+Thin orchestration around `python -m models.yolo_x_v7_damo.run_all_baselines` (the real model
 code lives there; this script never re-implements it). It streams the subprocess
 output and prints where the results landed. Extracted from notebook 05's `optB`
 mega-cell so the notebook stays small and Claude Code only reads this file when the
@@ -30,14 +30,14 @@ def _project_root() -> Path:
 
 
 PROJECT_ROOT = _project_root()
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo"
 
 
 def main() -> int:
     print("=" * 72)
-    print("RUN BASELINES — models.yolo.run_all_baselines (all 6 models, ~30-45 min)")
+    print("RUN BASELINES — models.yolo_x_v7_damo.run_all_baselines (all 6 models, ~30-45 min)")
     print("=" * 72)
-    cmd = [sys.executable, "-m", "models.yolo.run_all_baselines"]
+    cmd = [sys.executable, "-m", "models.yolo_x_v7_damo.run_all_baselines"]
     print(f"$ {' '.join(cmd)}  (cwd={PROJECT_ROOT})\n")
     # No capture: stream live so Colab shows per-model progress as it happens.
     proc = subprocess.run(cmd, cwd=str(PROJECT_ROOT))

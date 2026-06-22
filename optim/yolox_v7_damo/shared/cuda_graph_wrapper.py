@@ -128,7 +128,7 @@ if __name__ == "__main__":
     # Only YOLOX-m here (highest CPU launch overhead -> biggest expected win).
     import torch
 
-    from models.yolo.yolox_m.load import load_model
+    from models.yolo_x_v7_damo.yolox_m.load import load_model
     from utils.loop_bench import benchmark_inference
 
     model = load_model()

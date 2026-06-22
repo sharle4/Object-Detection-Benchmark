@@ -31,7 +31,7 @@ def _project_root() -> Path:
 
 PROJECT_ROOT = _project_root()
 OWNER = "jesussebastian"
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo"
 OUTPUTS_ROOT = PROJECT_ROOT / "outputs" / OWNER
 
 # TensorRT / ONNX build artifacts are huge binaries, never human-readable

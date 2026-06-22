@@ -58,7 +58,7 @@ import numpy as np
 import pandas as pd
 import torch
 from torch.profiler import profile, record_function, ProfilerActivity
-from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
+from models.yolo_x_v7_damo._yolo_coco_dataset import get_coco_val_subset_yolo
 
 OWNER = "jesussebastian"
 PROTOCOL_MODELS = ["yolox_m", "yolox_l", "yolox_x", "damo_yolo_m", "yolov7", "yolov7x"]
@@ -162,7 +162,7 @@ def run_one(NAME: str) -> None:
     random.seed(42); np.random.seed(42)
     torch.manual_seed(42); torch.cuda.manual_seed_all(42)
 
-    load_model = importlib.import_module("models.yolo." + NAME + ".load").load_model
+    load_model = importlib.import_module("models.yolo_x_v7_damo." + NAME + ".load").load_model
     model = load_model(); model.eval()
     device = next(model.parameters()).device
     n_params = sum(p.numel() for p in model.parameters()) / 1e6

@@ -10,7 +10,7 @@ writes the profiling-derived deliverables into outputs/jesussebastian/<model>/:
 
 The wall latency comes from results/summary.csv (written by run_protocol.py); if that is
 missing it falls back to a short in-script timing. The op taxonomy is imported from
-optim.yolo.shared.stage_profiler.leaf_op_label so it matches the optimization breakdown
+optim.yolox_v7_damo.shared.stage_profiler.leaf_op_label so it matches the optimization breakdown
 exactly (no re-implementation). Charts are run_charts.py; coarse submodules.csv is
 run_protocol.py.
 
@@ -58,13 +58,13 @@ import numpy as np
 import pandas as pd
 import torch
 from torch.profiler import profile, record_function, ProfilerActivity
-from models.yolo._yolo_coco_dataset import get_coco_val_subset_yolo
+from models.yolo_x_v7_damo._yolo_coco_dataset import get_coco_val_subset_yolo
 # Reuse the EXACT op taxonomy the optimization breakdown uses (mirror of the protocol
 # cell's _leaf_op_label) — imported directly, never re-implemented (shared/__init__ frozen).
-from optim.yolo.shared.stage_profiler import leaf_op_label
+from optim.yolox_v7_damo.shared.stage_profiler import leaf_op_label
 
 OWNER = "jesussebastian"
-RESULTS_DIR = PROJECT_ROOT / "results" / "yolo"
+RESULTS_DIR = PROJECT_ROOT / "results" / "yolox_v7_damo"
 PROTOCOL_MODELS = ["yolox_m", "yolox_l", "yolox_x", "damo_yolo_m", "yolov7", "yolov7x"]
 N_WARMUP, N_ITERS = 50, 1000   # only used by the summary.csv-missing fallback timing
 PROFILE_ITERS = 30
@@ -208,7 +208,7 @@ def run_one(NAME: str) -> None:
     random.seed(42); np.random.seed(42)
     torch.manual_seed(42); torch.cuda.manual_seed_all(42)
 
-    load_model = importlib.import_module("models.yolo." + NAME + ".load").load_model
+    load_model = importlib.import_module("models.yolo_x_v7_damo." + NAME + ".load").load_model
     model = load_model(); model.eval()
     device = next(model.parameters()).device
     ds = get_coco_val_subset_yolo(n_images=2000, img_size=640, **PREPROC[NAME])
