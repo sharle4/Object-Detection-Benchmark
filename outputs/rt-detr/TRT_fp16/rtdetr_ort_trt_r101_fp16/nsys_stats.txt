@@ -1,0 +1,691 @@
+Generating SQLite file outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite from outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.nsys-rep
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/nvtx_sum.py]... 
+
+ ** NVTX Range Summary (nvtx_sum):
+
+ Time (%)  Total Time (ns)  Instances    Avg (ns)      Med (ns)    Min (ns)    Max (ns)   StdDev (ns)    Style                                                   Range                                                
+ --------  ---------------  ---------  ------------  ------------  ---------  ----------  ------------  --------  ----------------------------------------------------------------------------------------------------
+     34.7    4,840,270,645      1,050   4,609,781.6   4,123,422.0  3,202,742  69,268,533   2,759,857.8  PushPop   TensorRT:ExecutionContext::enqueue                                                                  
+     15.4    2,138,479,499      2,100   1,018,323.6   1,350,445.0    120,903  12,409,318   1,073,856.3  StartEnd  myelin-exec:myelinGraphExecute                                                                      
+     14.2    1,972,528,665      1,050   1,878,598.7   1,562,089.0  1,354,572  12,468,065     872,671.7  PushPop   TensorRT:{ForeignNode[val_3973...node_select_100]}                                                  
+      1.8      254,078,123      1,050     241,979.2     192,581.5    144,142  12,444,605     481,087.6  PushPop   TensorRT:{ForeignNode[val_3292...node_transpose_5 + node_view_433]}                                 
+      0.8      117,667,893      1,050     112,064.7     105,510.5     70,263   2,219,731      95,666.3  PushPop   TensorRT:Reformatting CopyNode for Input Tensor 0 to node_Conv_5798 + node_relu                     
+      0.6       86,862,888      3,150      27,575.5      24,409.5     17,404   2,075,690      41,347.4  PushPop   CCCL:cub::DeviceSelect::Flagged                                                                     
+      0.6       78,213,741          2  39,106,870.5  39,106,870.5  8,362,482  69,851,259  43,479,131.2  StartEnd  :myelinGraphDeserializeBinary                                                                       
+      0.5       70,072,978      2,100      33,368.1      28,038.0     16,142   4,105,120     106,463.3  PushPop   CCCL:cub::DeviceScan::InclusiveSumByKey                                                             
+      0.5       70,019,093      1,050      66,684.9      53,278.5     41,505   6,303,676     203,481.9  PushPop   TensorRT:upsample_nearest2d_4 copy                                                                  
+      0.3       48,163,346      3,150      15,290.0      13,691.0      8,478   2,403,279      44,416.6  PushPop   CCCL:cub::DeviceReduce::Sum                                                                         
+      0.3       39,100,668      1,050      37,238.7      18,919.5     13,015  18,883,223     582,180.4  PushPop   TensorRT:node_Conv_5800 + node_relu_2                                                               
+      0.3       38,467,773      1,050      36,636.0      18,778.0     13,199  18,124,070     558,822.2  PushPop   TensorRT:node_Conv_5804 + node_add_14 + node_relu_5                                                 
+      0.3       37,449,426      1,050      35,666.1      15,820.0     12,566  12,195,841     396,134.5  PushPop   myelin-exec:node_MatMul_3347/MatMulAddFusion_myl112_13                                              
+      0.2       33,825,564      1,050      32,214.8      31,305.5     20,971     102,145       6,879.3  PushPop   TensorRT:node_Conv_5798 + node_relu                                                                 
+      0.2       33,813,731      1,050      32,203.6      30,306.0     18,765     152,402       9,428.4  PushPop   TensorRT:PWN(PWN(PWN(node_Sigmoid_3447), PWN(node_silu_4)), PWN(PWN(PWN(node_Sigmoid_3459), PWN(nod…
+      0.2       33,183,501          2  16,591,750.5  16,591,750.5  4,647,802  28,535,699  16,891,294.0  StartEnd  myelin-exec:myelinGraphLoadPersistent                                                               
+      0.2       31,984,368      1,050      30,461.3      18,196.0     13,812  10,678,032     328,976.9  PushPop   TensorRT:upsample_nearest2d_3 copy                                                                  
+      0.2       29,576,044      1,050      28,167.7      24,738.5     16,257   1,692,073      59,748.8  PushPop   TensorRT:node_Conv_5815 + node_relu_15                                                              
+      0.2       29,207,479      1,050      27,816.6      24,846.5     18,499      87,960       7,634.3  PushPop   TensorRT:node_Conv_5911 + PWN(PWN(node_Sigmoid_3365), PWN(node_silu))                               
+      0.2       27,509,431      1,050      26,199.5      21,930.5     17,799   1,149,137      35,597.4  PushPop   TensorRT:node_Conv_5965 + PWN(PWN(node_Sigmoid_3682), PWN(node_silu_18))                            
+      0.2       26,946,938      1,050      25,663.8      21,824.0     18,481     109,110       8,812.8  PushPop   TensorRT:node_Conv_5945 + PWN(PWN(PWN(node_Sigmoid_3553), PWN(node_silu_10)), PWN(PWN(PWN(node_Sigm…
+      0.2       24,862,411      1,050      23,678.5      19,530.5     16,447   1,034,066      31,936.5  PushPop   TensorRT:node_Conv_5971 + node_add_260 + PWN(PWN(node_Sigmoid_3717), PWN(node_silu_20))             
+      0.2       23,854,958      1,050      22,719.0      19,689.0     14,143     873,852      27,447.5  PushPop   myelin-exec:node_MatMul_3300/MatMulAddFusion_myl112_4                                               
+      0.2       22,812,674      1,050      21,726.4      18,804.0     13,975     578,255      18,594.5  PushPop   TensorRT:node_Conv_5909                                                                             
+      0.2       22,403,184      1,050      21,336.4      19,391.5     11,187     279,952      15,547.3  PushPop   TensorRT:node_Conv_5894 + node_relu_93                                                              
+      0.2       21,797,532      1,050      20,759.6       7,403.5      5,942  10,064,245     319,802.2  PushPop   myelin-exec:node_MatMul_4782/MatMulAddFusion_myl167_164                                             
+      0.1       20,353,268      2,100       9,692.0       9,182.0      3,226      91,046       5,559.1  StartEnd  myelin-exec:myelinGraphLoad                                                                         
+      0.1       19,459,185      1,050      18,532.6      12,556.5      9,878   3,336,647     103,257.1  PushPop   myelin-exec:node_MatMul_3338/MatMulAddFusion_myl112_11                                              
+      0.1       19,293,588      1,050      18,374.8      15,501.5     13,189      66,550       5,680.6  PushPop   TensorRT:node_Conv_5975 + node_add_261 + PWN(PWN(node_Sigmoid_3740), PWN(node_silu_21))             
+      0.1       18,739,167      1,050      17,846.8      15,419.0     11,980     102,633       7,145.5  PushPop   myelin-exec:node_MatMul_5052/MatMulAddFusion+node_MatMul_4852/MatMulAddFusion+node_MatMul_4652/MatM…
+      0.1       18,651,391      1,050      17,763.2      11,866.0      7,361   5,715,887     176,131.3  PushPop   TensorRT:node_Conv_5824 + node_relu_24                                                              
+      0.1       18,284,335      1,050      17,413.7      17,447.0     11,685      58,987       4,189.3  PushPop   TensorRT:node_Conv_5799 + node_relu_1                                                               
+      0.1       18,046,616      1,050      17,187.3      15,157.5     11,395     138,247       8,476.8  PushPop   TensorRT:node_Conv_5896                                                                             
+      0.1       17,786,257      1,050      16,939.3      13,222.0     10,995   1,296,454      40,238.7  PushPop   myelin-exec:node_MatMul_4184/MatMulAddFusion_myl167_51                                              
+      0.1       17,593,903      1,050      16,756.1      15,288.5      8,948      61,293       7,054.9  PushPop   TensorRT:node_Conv_5853 + node_relu_52                                                              
+      0.1       17,382,181      1,050      16,554.5      14,367.5     11,520     443,706      14,101.5  PushPop   TensorRT:node_Conv_5917 + node_add_248 + PWN(PWN(node_Sigmoid_3401), PWN(node_silu_2))              
+      0.1       17,135,878      1,050      16,319.9      14,593.0      9,767   2,058,493      63,355.2  PushPop   TensorRT:node_Conv_5803                                                                             
+      0.1       17,013,060      1,050      16,202.9       9,385.5      7,202   4,766,801     146,837.6  PushPop   TensorRT:silu copy                                                                                  
+      0.1       16,915,080      1,050      16,109.6      16,092.5     11,334     170,259       6,216.4  PushPop   TensorRT:node_Conv_5801 + node_relu_3                                                               
+      0.1       16,901,593      1,050      16,096.8      13,648.5     11,047     387,617      12,960.2  PushPop   myelin-exec:node_MatMul_3971/MatMulAddFusion_myl167_9                                               
+      0.1       16,776,666      1,050      15,977.8      12,124.5      7,216   4,037,560     124,328.1  PushPop   TensorRT:node_Conv_5854 + node_add_130 + node_relu_53                                               
+      0.1       16,307,692      1,050      15,531.1      12,974.5      9,763     227,924      10,528.2  PushPop   TensorRT:node_Conv_5898 + node_relu_96                                                              
+      0.1       16,282,741      1,050      15,507.4      14,135.0      9,863   1,185,154      38,651.3  PushPop   TensorRT:node_Conv_5805 + node_relu_6                                                               
+      0.1       16,248,217      1,050      15,474.5       9,340.0      5,670   5,380,915     168,547.9  PushPop   TensorRT:node_Conv_5843 + node_relu_42                                                              
+      0.1       16,206,237      2,100       7,717.3       7,516.0      2,768      66,920       4,176.7  StartEnd  myelin-exec:myelinGraphUnload                                                                       
+      0.1       16,138,499      1,050      15,370.0      15,146.0      9,814      83,490       5,038.2  PushPop   TensorRT:node_Conv_5827 + node_add_67 + node_relu_26                                                
+      0.1       16,136,360      1,050      15,368.0      10,707.5      6,659   3,307,779     117,717.1  PushPop   TensorRT:node_Conv_5872 + node_add_172 + node_relu_71                                               
+      0.1       16,053,338      1,050      15,288.9       9,852.5      7,256   4,050,793     124,723.9  PushPop   myelin-exec:node_MatMul_3990/MatMulAddFusion_myl167_18                                              
+      0.1       15,859,491      1,050      15,104.3       7,850.5      6,223   5,068,786     161,548.9  PushPop   myelin-exec:__myl_TranAdd_myl112_1                                                                  
+      0.1       15,823,747      1,050      15,070.2      14,780.5      9,762     102,849       5,609.3  PushPop   TensorRT:node_Conv_5816 + node_relu_16                                                              
+      0.1       15,810,237      1,050      15,057.4      12,187.0      8,455   1,148,902      35,627.4  PushPop   TensorRT:node_Conv_5895 + node_relu_94                                                              
+      0.1       15,720,447      1,050      14,971.9      12,743.5      8,576   2,206,636      67,877.5  PushPop   TensorRT:node_Conv_5825 + node_relu_25                                                              
+      0.1       15,711,755      1,050      14,963.6      14,414.0     10,149     127,379       5,960.7  PushPop   TensorRT:node_max_pool2d                                                                            
+      0.1       15,519,965      1,050      14,780.9       7,730.0      5,904   5,285,525     163,360.9  PushPop   myelin-exec:node_MatMul_4380/MatMulAddFusion_myl167_86                                              
+      0.1       15,516,749      1,050      14,777.9       9,154.0      7,828   2,034,887      83,116.9  PushPop   TensorRT:node_Conv_5935 + node_add_252 + PWN(PWN(node_Sigmoid_3507), PWN(node_silu_8))              
+      0.1       15,443,960      1,050      14,708.5       7,480.0      5,846   6,023,359     185,680.7  PushPop   myelin-exec:node_MatMul_4980/MatMulAddFusion_myl167_200                                             
+      0.1       15,431,047      1,050      14,696.2      11,037.5      7,073   4,106,385     126,448.7  PushPop   TensorRT:node_Conv_5856 + node_relu_55                                                              
+      0.1       15,295,226      1,050      14,566.9       9,029.5      6,969   4,070,434     125,375.5  PushPop   myelin-exec:__myl_ReshReshReshConcTranMul_myl167_0                                                  
+      0.1       15,289,895      1,050      14,561.8      14,743.5     10,063      64,740       4,422.8  PushPop   TensorRT:node_Conv_5802 + node_relu_4                                                               
+      0.1       15,185,134      1,050      14,462.0      12,100.0      9,379      62,318       5,614.1  PushPop   myelin-exec:node_MatMul_4384/MatMulAddFusion_myl167_89                                              
+      0.1       15,105,492      1,050      14,386.2      11,698.5      9,664     437,176      14,268.7  PushPop   myelin-exec:node_MatMul_4584/MatMulAddFusion_myl167_127                                             
+      0.1       15,067,351      1,050      14,349.9      11,596.5      9,406     390,845      13,028.8  PushPop   myelin-exec:node_MatMul_4784/MatMulAddFusion_myl167_165                                             
+      0.1       15,035,069      1,050      14,319.1      14,472.0      9,603     117,404       5,640.0  PushPop   TensorRT:node_Conv_5818 + node_relu_18                                                              
+      0.1       15,030,610      1,050      14,314.9      12,039.0      9,075     123,298       7,307.7  PushPop   TensorRT:silu_6 copy                                                                                
+      0.1       14,854,615      1,050      14,147.3      11,092.0      6,727   2,049,922      69,356.0  PushPop   TensorRT:node_Conv_5851 + node_add_123 + node_relu_50                                               
+      0.1       14,845,206      1,050      14,138.3      13,920.0      9,223     260,950       9,815.5  PushPop   TensorRT:node_Conv_5821 + node_relu_21                                                              
+      0.1       14,803,210      1,050      14,098.3      12,041.5      9,939      48,453       4,166.7  PushPop   myelin-exec:node_MatMul_5184/MatMulAddFusion_myl167_241                                             
+      0.1       14,697,717      1,050      13,997.8      11,659.5      9,591      89,178       5,533.4  PushPop   myelin-exec:node_MatMul_4984/MatMulAddFusion_myl167_203                                             
+      0.1       14,668,432      1,050      13,969.9      11,495.5      8,470     494,159      17,192.6  PushPop   TensorRT:node_Conv_5915                                                                             
+      0.1       14,584,499      1,050      13,890.0       9,389.5      7,529   2,495,763      77,329.7  PushPop   TensorRT:node_Conv_5929 + PWN(PWN(node_Sigmoid_3471), PWN(node_silu_6))                             
+      0.1       14,082,839      1,050      13,412.2      13,421.0      8,656     225,025       7,746.7  PushPop   TensorRT:node_Conv_5811 + node_relu_12                                                              
+      0.1       14,035,590      1,050      13,367.2      11,573.0      8,564      99,781       5,478.7  PushPop   TensorRT:node_Conv_5897 + node_add_230 + node_relu_95                                               
+      0.1       14,027,910      1,050      13,359.9      10,487.0      6,670   2,840,099      88,643.3  PushPop   TensorRT:node_Conv_5847 + node_relu_46                                                              
+      0.1       13,960,603      1,050      13,295.8      11,056.0      9,050     114,988       6,675.5  PushPop   TensorRT:node_Conv_5931 + PWN(PWN(node_Sigmoid_3484), PWN(node_silu_7))                             
+      0.1       13,951,056      1,050      13,286.7       9,142.0      6,747   2,074,724      68,004.4  PushPop   myelin-exec:node_MatMul_4190/MatMulAddFusion_myl167_58                                              
+      0.1       13,912,052      1,050      13,249.6      10,897.5      9,020     115,909       6,939.4  PushPop   TensorRT:node_Conv_5901 + node_relu_99                                                              
+      0.1       13,910,780      1,050      13,248.4      11,492.0      7,202   1,990,145      61,248.8  PushPop   TensorRT:node_Conv_5866 + node_add_158 + node_relu_65                                               
+      0.1       13,870,524      1,050      13,210.0      11,656.5      9,457      59,458       4,041.0  PushPop   TensorRT:node_Conv_5947 + PWN(PWN(node_Sigmoid_3577), PWN(node_silu_12))                            
+      0.1       13,744,045      1,050      13,089.6      11,467.5      7,148   1,661,018      51,243.2  PushPop   TensorRT:node_Conv_5862 + node_relu_61                                                              
+      0.1       13,640,439      1,050      12,990.9       9,510.5      6,946   1,734,331      53,774.5  PushPop   TensorRT:node_Conv_5890 + node_add_214 + node_relu_89                                               
+      0.1       13,635,244      1,050      12,985.9       7,445.0      5,864   4,084,605     125,866.6  PushPop   myelin-exec:node_MatMul_4582/MatMulAddFusion_myl167_126                                             
+      0.1       13,632,996      1,050      12,983.8      11,753.5      7,020     710,344      28,710.9  PushPop   TensorRT:node_Conv_5820 + node_add_51 + node_relu_20                                                
+      0.1       13,609,701      1,050      12,961.6      13,175.0      8,741      47,948       3,874.9  PushPop   TensorRT:node_Conv_5812 + node_relu_13                                                              
+      0.1       13,542,818      1,050      12,897.9       8,769.0      5,702   1,665,137      73,553.9  PushPop   TensorRT:node_Conv_5879 + node_relu_78                                                              
+      0.1       13,525,244      1,050      12,881.2       9,121.5      7,179   1,938,055      59,691.2  PushPop   TensorRT:node_Conv_5949 || node_Conv_5963                                                           
+      0.1       13,494,641      1,050      12,852.0      11,583.0      7,026   1,093,192      33,926.9  PushPop   TensorRT:node_Conv_5842 + node_add_102 + node_relu_41                                               
+      0.1       13,451,449      1,050      12,810.9      12,724.5      8,402      51,167       4,060.0  PushPop   TensorRT:node_avg_pool2d                                                                            
+      0.1       13,415,042      1,050      12,776.2      10,710.5      8,624     484,032      15,296.1  PushPop   TensorRT:node_upsample_nearest2d_3                                                                  
+      0.1       13,387,467      1,050      12,750.0      10,923.5      8,629     141,845       6,754.5  PushPop   TensorRT:PWN(PWN(node_Sigmoid_3378), PWN(node_silu_1))                                              
+      0.1       13,323,757      1,050      12,689.3      10,794.0      7,138   2,071,136      63,789.0  PushPop   TensorRT:node_Conv_5819 + node_relu_19                                                              
+      0.1       13,223,309      1,050      12,593.6      11,830.5      6,890     570,302      18,027.8  PushPop   TensorRT:node_Conv_5830 + node_add_74 + node_relu_29                                                
+      0.1       13,134,459      1,050      12,509.0       5,097.0      4,049   6,766,033     208,631.3  PushPop   myelin-exec:__myl_Relu_myl167_99                                                                    
+      0.1       13,006,774      1,050      12,387.4       8,981.0      6,964   1,615,095      49,801.7  PushPop   TensorRT:node_Conv_5913 || node_Conv_5927                                                           
+      0.1       12,982,424      1,050      12,364.2       7,705.5      6,085   2,052,215      70,785.5  PushPop   myelin-exec:node_MatMul_4470/MatMulAddFusion+node_MatMul_4460/MatMulAddFusion_myl167_109            
+      0.1       12,965,224      1,050      12,347.8       8,522.0      6,556   2,082,158      64,365.8  PushPop   TensorRT:node_Conv_5889 + node_relu_88                                                              
+      0.1       12,912,353      1,050      12,297.5      11,156.5      6,977     809,486      26,200.5  PushPop   TensorRT:node_Conv_5848 + node_add_116 + node_relu_47                                               
+      0.1       12,803,383      1,050      12,193.7       8,776.5      6,652   1,711,635      53,145.8  PushPop   TensorRT:node_Conv_5887 + node_add_207 + node_relu_86                                               
+      0.1       12,756,205      1,050      12,148.8      10,542.5      7,612      64,998       5,017.5  PushPop   TensorRT:node_Conv_5979 + node_add_262                                                              
+      0.1       12,718,304      1,050      12,112.7      10,092.5      8,103     246,584       8,891.7  PushPop   TensorRT:node_Conv_5969                                                                             
+      0.1       12,694,644      1,050      12,090.1      10,821.5      7,006   1,143,610      36,901.2  PushPop   TensorRT:node_Conv_5869 + node_add_165 + node_relu_68                                               
+      0.1       12,671,184      1,050      12,067.8      10,273.5      8,707     119,333       5,108.2  PushPop   TensorRT:node_Conv_5987                                                                             
+      0.1       12,661,095      1,050      12,058.2      11,554.5      7,342     493,620      15,776.3  PushPop   TensorRT:node_Conv_5823 + node_add_58 + node_relu_23                                                
+      0.1       12,611,342      1,050      12,010.8      10,802.0      7,821      87,290       4,662.5  PushPop   TensorRT:node_avg_pool2d_2                                                                          
+      0.1       12,575,903      1,050      11,977.1      11,843.5      7,601      49,864       4,032.2  PushPop   TensorRT:node_Conv_5806 + node_relu_7                                                               
+      0.1       12,556,090      1,050      11,958.2      11,227.5      7,290     179,913       9,701.9  PushPop   TensorRT:node_Conv_5878 + node_add_186 + node_relu_77                                               
+      0.1       12,543,175      1,050      11,945.9      10,481.5      6,814   1,603,877      49,908.1  PushPop   TensorRT:node_Conv_5865 + node_relu_64                                                              
+      0.1       12,483,634      1,050      11,889.2      12,266.5      7,875      64,232       3,784.6  PushPop   TensorRT:node_Conv_5809 + node_relu_10                                                              
+      0.1       12,425,840      1,050      11,834.1      10,021.5      6,011   1,645,317      50,869.6  PushPop   TensorRT:node_Conv_5870 + node_relu_69                                                              
+      0.1       12,421,970      1,050      11,830.4       9,263.0      5,856   1,651,741      61,550.9  PushPop   TensorRT:node_Conv_5861 + node_relu_60                                                              
+      0.1       12,403,208      1,050      11,812.6      10,706.0      6,588   1,479,761      45,505.7  PushPop   TensorRT:node_Conv_5841 + node_relu_40                                                              
+      0.1       12,372,904      1,050      11,783.7       9,083.0      5,623   2,073,511      67,774.6  PushPop   TensorRT:node_Conv_5849 + node_relu_48                                                              
+      0.1       12,332,258      1,050      11,745.0      10,245.0      8,230      60,093       3,879.7  PushPop   myelin-exec:node_MatMul_3336/MatMulAddFusion_myl112_9                                               
+      0.1       12,309,555      1,050      11,723.4      11,672.5      7,298      77,536       4,375.9  PushPop   TensorRT:node_Conv_5813                                                                             
+      0.1       12,290,580      1,050      11,705.3      10,299.0      7,814      74,994       4,245.0  PushPop   myelin-exec:node_MatMul_4182/MatMulAddFusion_myl167_50                                              
+      0.1       12,281,165      1,050      11,696.3      11,387.0      6,882     123,224       6,954.7  PushPop   TensorRT:node_Conv_5838 + node_relu_37                                                              
+      0.1       12,279,532      1,050      11,694.8      11,464.0      7,182      87,615       5,990.3  PushPop   TensorRT:node_Conv_5850 + node_relu_49                                                              
+      0.1       12,265,366      1,050      11,681.3       9,091.0      7,649   1,076,571      33,134.6  PushPop   TensorRT:node_Conv_5967 || node_Conv_5981                                                           
+      0.1       12,223,898      1,050      11,641.8       9,664.5      7,919     104,029       5,706.0  PushPop   myelin-exec:node_MatMul_3969/MatMulAddFusion_myl167_5                                               
+      0.1       12,163,209      1,050      11,584.0       8,443.5      6,591   1,460,370      45,262.2  PushPop   TensorRT:node_Conv_5892 + node_relu_91                                                              
+      0.1       12,109,554      1,050      11,532.9      10,272.5      6,678   1,075,786      33,392.9  PushPop   TensorRT:node_Conv_5881 + node_add_193 + node_relu_80                                               
+      0.1       12,074,411      1,050      11,499.4      11,575.0      7,020     184,868       6,648.3  PushPop   TensorRT:node_Conv_5814 + node_add_37 + node_relu_14                                                
+      0.1       12,049,099      1,050      11,475.3      10,184.5      6,165   1,433,040      44,101.3  PushPop   TensorRT:node_Conv_5846 + node_relu_45                                                              
+      0.1       12,032,966      1,050      11,460.0      11,397.5      7,618      88,915       4,691.0  PushPop   TensorRT:node_Conv_5817 + node_add_44 + node_relu_17                                                
+      0.1       12,020,444      1,050      11,448.0      10,709.5      6,730   1,075,780      33,115.6  PushPop   TensorRT:node_Conv_5832 + node_relu_31                                                              
+      0.1       11,987,701      1,050      11,416.9      10,019.5      8,239      50,600       3,622.6  PushPop   myelin-exec:node_MatMul_3994/MatMulAddFusion+node_MatMul_4002/MatMulAddFusion_myl167_26             
+      0.1       11,866,805      1,050      11,301.7      11,074.5      7,127     261,921       9,092.1  PushPop   TensorRT:node_Conv_5874 + node_relu_73                                                              
+      0.1       11,856,857      1,050      11,292.2       9,100.5      7,215     402,445      13,437.3  PushPop   TensorRT:node_Conv_5899 + node_relu_97                                                              
+      0.1       11,813,382      1,050      11,250.8       7,458.5      6,022   2,099,413      67,131.9  PushPop   myelin-exec:__myl_CastReshCastReplAddReshGathSigm_myl167_17                                         
+      0.1       11,806,459      1,050      11,244.2      10,313.0      6,630     831,885      26,002.8  PushPop   TensorRT:node_Conv_5883 + node_relu_82                                                              
+      0.1       11,776,927      1,050      11,216.1       9,410.5      7,426     496,744      15,443.0  PushPop   TensorRT:node_Conv_5939 + node_add_253 + PWN(PWN(node_Sigmoid_3530), PWN(node_silu_9))              
+      0.1       11,759,334      1,050      11,199.4       8,954.5      7,504     106,906       6,577.6  PushPop   TensorRT:node_Conv_5933                                                                             
+      0.1       11,681,163      1,050      11,124.9      10,144.5      7,145      90,022       6,528.6  PushPop   TensorRT:node_Conv_5886 + node_relu_85                                                              
+      0.1       11,664,556      1,050      11,109.1       9,736.0      7,326      54,187       4,328.6  PushPop   myelin-exec:__myl_Resh_myl112_0                                                                     
+      0.1       11,659,809      1,050      11,104.6       9,712.5      7,831      81,663       3,956.9  PushPop   myelin-exec:node_MatMul_3992/MatMulAddFusion_myl167_20                                              
+      0.1       11,652,349      1,050      11,097.5      10,331.5      6,628     112,729       8,668.1  PushPop   TensorRT:node_Conv_5880 + node_relu_79                                                              
+      0.1       11,531,043      1,050      10,981.9       9,633.0      7,975      51,013       3,685.7  PushPop   TensorRT:PWN(PWN(PWN(node_Sigmoid_3763), PWN(node_silu_22)), PWN(PWN(PWN(node_Sigmoid_3775), PWN(no…
+      0.1       11,530,103      1,050      10,981.1      10,665.0      6,845     158,865       8,035.5  PushPop   TensorRT:node_Conv_5875 + node_add_179 + node_relu_74                                               
+      0.1       11,497,585      1,050      10,950.1       7,923.5      6,621   1,225,701      37,843.2  PushPop   TensorRT:node_Conv_5903 + node_add_244 + node_relu_101                                              
+      0.1       11,476,155      1,050      10,929.7      10,927.0      7,124      57,364       4,152.8  PushPop   TensorRT:node_Conv_5822 + node_relu_22                                                              
+      0.1       11,447,777      1,050      10,902.6       8,975.5      6,816     191,211       7,447.5  PushPop   TensorRT:node_Conv_5900 + node_add_237 + node_relu_98                                               
+      0.1       11,396,307      1,050      10,853.6      10,744.0      6,764     198,997       8,438.1  PushPop   TensorRT:node_Conv_5829 + node_relu_28                                                              
+      0.1       11,395,503      1,050      10,852.9       7,566.5      6,012   2,065,857      63,591.9  PushPop   myelin-exec:node_MatMul_4997/MatMulAddFusion_myl167_212                                             
+      0.1       11,395,348      1,050      10,852.7       7,517.5      5,788   1,240,750      39,806.2  PushPop   TensorRT:node_Conv_5891 + node_relu_90                                                              
+      0.1       11,391,841      1,050      10,849.4       7,184.0      5,576   2,347,466      72,536.9  PushPop   myelin-exec:node_MatMul_4199/MatMulAddFusion_myl167_62                                              
+      0.1       11,345,456      1,050      10,805.2      10,792.5      6,717      84,106       5,113.7  PushPop   TensorRT:node_Conv_5835 + node_relu_34                                                              
+      0.1       11,337,205      1,050      10,797.3      10,427.0      6,512      97,702       7,287.7  PushPop   TensorRT:node_Conv_5877 + node_relu_76                                                              
+      0.1       11,335,873      1,050      10,796.1      10,860.5      6,914      47,619       4,492.8  PushPop   TensorRT:node_Conv_5836 + node_add_88 + node_relu_35                                                
+      0.1       11,319,624      1,050      10,780.6       9,188.5      7,152      88,089       4,189.5  PushPop   myelin-exec:node_MatMul_3977/MatMulAddFusion_myl167_15                                              
+      0.1       11,304,464      1,050      10,766.2       8,968.5      7,058      69,811       4,966.9  PushPop   TensorRT:node_Conv_5951                                                                             
+      0.1       11,301,391      1,050      10,763.2       8,264.0      6,974   1,083,761      33,304.6  PushPop   TensorRT:node_Conv_5919                                                                             
+      0.1       11,278,469      1,050      10,741.4      10,945.5      6,588      91,425       4,615.4  PushPop   TensorRT:node_Conv_5845 + node_add_109 + node_relu_44                                               
+      0.1       11,257,946      1,050      10,721.9       8,678.5      7,367      95,135       5,862.2  PushPop   TensorRT:node_Conv_5953 + node_add_256 + PWN(PWN(node_Sigmoid_3612), PWN(node_silu_14))             
+      0.1       11,244,215      1,050      10,708.8       9,148.0      7,453      89,835       4,775.6  PushPop   myelin-exec:node_MatMul_5195/MatMulAddFusion_myl167_245                                             
+      0.1       11,235,110      1,050      10,700.1       7,497.0      6,069   2,071,014      63,725.5  PushPop   myelin-exec:node_MatMul_5070/MatMulAddFusion+node_MatMul_5060/MatMulAddFusion_myl167_223            
+      0.1       11,217,785      1,050      10,683.6      10,330.5      6,262      74,737       4,264.5  PushPop   TensorRT:node_avg_pool2d_1                                                                          
+      0.1       11,203,736      1,050      10,670.2      10,763.0      6,850      88,121       4,878.9  PushPop   TensorRT:node_Conv_5839 + node_add_95 + node_relu_38                                                
+      0.1       11,156,884      1,050      10,625.6       7,667.0      5,765   1,404,157      44,641.5  PushPop   TensorRT:node_Conv_5888 + node_relu_87                                                              
+      0.1       11,120,676      1,050      10,591.1      10,773.5      6,507      94,231       4,724.5  PushPop   TensorRT:node_Conv_5863 + node_add_151 + node_relu_62                                               
+      0.1       11,104,881      1,050      10,576.1      10,749.5      6,851      45,511       3,906.3  PushPop   TensorRT:node_Conv_5857 + node_add_137 + node_relu_56                                               
+      0.1       11,100,021      1,050      10,571.4       7,637.0      5,907   1,479,463      45,690.4  PushPop   myelin-exec:node_MatMul_4201/MatMulAddFusion+node_MatMul_4209/MatMulAddFusion_myl167_64             
+      0.1       11,087,824      1,050      10,559.8      10,513.0      6,688      54,799       4,734.0  PushPop   TensorRT:node_Conv_5844 + node_relu_43                                                              
+      0.1       11,082,323      1,050      10,554.6      10,907.5      6,826      51,722       3,620.0  PushPop   TensorRT:node_Conv_5833 + node_add_81 + node_relu_32                                                
+      0.1       11,066,887      1,050      10,539.9       8,834.0      6,501      88,693       4,659.9  PushPop   TensorRT:node_Conv_5907                                                                             
+      0.1       11,042,868      1,050      10,517.0       7,351.0      5,965   2,035,322      62,667.3  PushPop   myelin-exec:node_MatMul_4388/MatMulAddFusion_myl167_95                                              
+      0.1       11,005,495      1,050      10,481.4       8,682.0      7,203     103,639       5,628.2  PushPop   TensorRT:node_Conv_5902 + node_relu_100                                                             
+      0.1       11,003,743      1,050      10,479.8      10,459.5      6,764     123,418       5,521.0  PushPop   TensorRT:node_Conv_5871 + node_relu_70                                                              
+      0.1       10,986,101      1,050      10,463.0       9,161.5      7,238      76,675       4,157.4  PushPop   TensorRT:PWN(PWN(node_Sigmoid_3694), PWN(node_silu_19))                                             
+      0.1       10,972,513      1,050      10,450.0      10,503.0      6,934      43,983       3,820.4  PushPop   TensorRT:node_Conv_5808 + node_relu_9                                                               
+      0.1       10,965,418      1,050      10,443.3      10,484.5      6,669      97,880       5,151.4  PushPop   TensorRT:node_Conv_5868 + node_relu_67                                                              
+      0.1       10,956,764      1,050      10,435.0      10,754.0      6,683      68,572       4,037.8  PushPop   TensorRT:node_Conv_5859 + node_relu_58                                                              
+      0.1       10,925,628      1,050      10,405.4      10,695.5      6,665      45,479       3,748.1  PushPop   TensorRT:node_Conv_5860 + node_add_144 + node_relu_59                                               
+      0.1       10,903,002      1,050      10,383.8       8,651.0      6,382     361,197      12,165.3  PushPop   TensorRT:node_Conv_5925 + node_add_250                                                              
+      0.1       10,875,364      1,050      10,357.5       8,555.0      7,254     228,622       8,624.7  PushPop   TensorRT:node_Conv_5921 + node_add_249 + PWN(PWN(node_Sigmoid_3424), PWN(node_silu_3))              
+      0.1       10,869,017      1,050      10,351.4       8,551.5      6,633     121,833       7,619.2  PushPop   TensorRT:node_Conv_5893 + node_add_221 + node_relu_92                                               
+      0.1       10,823,589      1,050      10,308.2      10,047.0      6,724      86,681       5,323.9  PushPop   TensorRT:node_Conv_5884 + node_add_200 + node_relu_83                                               
+      0.1       10,758,093      1,050      10,245.8       7,699.0      6,150   1,061,958      32,764.6  PushPop   myelin-exec:node_MatMul_4982/MatMulAddFusion_myl167_202                                             
+      0.1       10,746,412      1,050      10,234.7       7,471.5      5,636   1,603,301      49,630.3  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_38                                        
+      0.1       10,736,386      1,050      10,225.1      10,315.5      6,166      69,296       3,887.0  PushPop   TensorRT:node_Conv_5810 + node_add_28 + node_relu_11                                                
+      0.1       10,681,992      1,050      10,173.3      10,192.5      6,112      59,332       4,160.1  PushPop   TensorRT:node_Conv_5834 + node_relu_33                                                              
+      0.1       10,634,114      1,050      10,127.7       8,597.0      6,922     240,477       7,931.2  PushPop   myelin-exec:node_MatMul_4010/MatMulAddFusion_myl167_24                                              
+      0.1       10,612,389      1,050      10,107.0       7,453.5      5,774   1,731,669      53,276.7  PushPop   myelin-exec:__myl_ReshReshReshReshReshMaxMinMaxMinSubMaxMinDivLogAddSigmReshConcGathCast_myl167_250 
+      0.1       10,597,072      1,050      10,092.4       8,947.5      6,810      78,997       3,776.3  PushPop   myelin-exec:_gemm_mha_v2_myl112_8                                                                   
+      0.1       10,584,754      1,050      10,080.7      10,081.0      6,319     142,130       5,133.0  PushPop   TensorRT:node_Conv_5858 + node_relu_57                                                              
+      0.1       10,578,970      1,050      10,075.2       9,672.0      6,195      34,329       3,770.4  PushPop   TensorRT:node_Conv_5807 + node_add_21 + node_relu_8                                                 
+      0.1       10,566,692      1,050      10,063.5       8,361.5      7,062      55,632       4,188.4  PushPop   TensorRT:node_Conv_5937                                                                             
+      0.1       10,556,479      1,050      10,053.8       9,514.0      6,408     102,119       5,568.0  PushPop   TensorRT:node_Conv_5882 + node_relu_81                                                              
+      0.1       10,548,398      1,050      10,046.1       8,613.0      7,134      67,900       4,159.5  PushPop   myelin-exec:node_MatMul_3284/MatMulAddFusion+node_MatMul_3292/MatMulAddFusion_myl112_6              
+      0.1       10,538,231      1,050      10,036.4       8,452.0      7,191      49,153       4,003.8  PushPop   TensorRT:node_Conv_5957 + node_add_257 + PWN(PWN(node_Sigmoid_3635), PWN(node_silu_15))             
+      0.1       10,497,516      1,050       9,997.6       8,444.0      6,712      82,360       4,370.3  PushPop   TensorRT:node_Conv_5959                                                                             
+      0.1       10,348,601      1,050       9,855.8       9,423.0      5,832     370,388      12,383.0  PushPop   TensorRT:node_Conv_5840 + node_relu_39                                                              
+      0.1       10,348,181      1,050       9,855.4       8,312.0      6,974      69,663       3,899.2  PushPop   TensorRT:node_Conv_5941                                                                             
+      0.1       10,284,379      1,050       9,794.6       8,050.5      6,626     107,124       5,169.6  PushPop   TensorRT:node_Conv_5955                                                                             
+      0.1       10,270,081      1,050       9,781.0       5,668.0      4,332   3,032,601      93,435.2  PushPop   myelin-exec:_gemm_mha_v2_myl167_182                                                                 
+      0.1       10,252,256      1,050       9,764.1       7,580.5      6,064     934,381      28,863.5  PushPop   myelin-exec:node_MatMul_4801/MatMulAddFusion+node_MatMul_4809/MatMulAddFusion_myl167_178            
+      0.1       10,247,151      1,050       9,759.2       7,615.5      5,946     528,845      16,844.4  PushPop   myelin-exec:node_MatMul_4382/MatMulAddFusion_myl167_88                                              
+      0.1       10,214,608      1,050       9,728.2       8,279.5      6,951     105,323       4,586.4  PushPop   TensorRT:node_Conv_5973                                                                             
+      0.1       10,178,389      1,050       9,693.7       8,331.5      6,520      53,648       3,554.2  PushPop   myelin-exec:node_MatMul_4395/MatMulAddFusion+node_MatMul_4417/MatMulAddFusion_myl167_93             
+      0.1       10,152,538      1,050       9,669.1       7,247.5      6,052   1,476,645      45,425.5  PushPop   myelin-exec:__myl_ReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_myl167_30                 
+      0.1       10,106,999      1,050       9,625.7       7,718.5      6,335      85,169       5,493.6  PushPop   TensorRT:node_Conv_5905                                                                             
+      0.1       10,074,345      1,050       9,594.6       8,124.5      6,455      43,172       3,295.2  PushPop   myelin-exec:node_MatMul_4195/MatMulAddFusion+node_MatMul_4217/MatMulAddFusion_myl167_55             
+      0.1       10,053,533      1,050       9,574.8       8,003.0      6,841      72,182       4,420.5  PushPop   TensorRT:node_Conv_5923                                                                             
+      0.1       10,049,893      1,050       9,571.3       8,048.5      6,648      72,356       3,962.5  PushPop   myelin-exec:node_MatMul_3973/MatMulAddFusion_myl167_13                                              
+      0.1       10,045,938      1,050       9,567.6       8,180.5      6,833      46,170       3,279.0  PushPop   TensorRT:node_Conv_5977                                                                             
+      0.1       10,026,833      1,050       9,549.4       7,189.5      5,871     827,488      27,044.8  PushPop   myelin-exec:node_MatMul_4401/MatMulAddFusion+node_MatMul_4409/MatMulAddFusion_myl167_102            
+      0.1       10,020,064      1,050       9,542.9       7,914.5      6,466      56,412       3,742.2  PushPop   myelin-exec:node_MatMul_4180/MatMulAddFusion_myl167_48                                              
+      0.1        9,965,932      1,050       9,491.4       9,513.5      5,955      49,578       3,828.4  PushPop   TensorRT:node_Conv_5828 + node_relu_27                                                              
+      0.1        9,949,244      1,050       9,475.5       6,735.5      5,567   1,643,063      50,583.8  PushPop   myelin-exec:__myl_AddSqrtDivMulCastMulAddReshTranResh_myl112_15                                     
+      0.1        9,918,274      1,050       9,446.0       7,916.5      5,804     262,438       9,393.0  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_41                                        
+      0.1        9,898,332      1,050       9,427.0       7,267.5      5,848   1,001,962      30,802.6  PushPop   myelin-exec:node_MatMul_4988/MatMulAddFusion_myl167_209                                             
+      0.1        9,850,414      1,050       9,381.3       7,887.0      6,464      62,823       4,240.8  PushPop   myelin-exec:node_MatMul_5180/MatMulAddFusion_myl167_238                                             
+      0.1        9,821,451      1,050       9,353.8       9,387.0      5,949      69,477       4,366.3  PushPop   TensorRT:node_Conv_5831 + node_relu_30                                                              
+      0.1        9,819,202      1,050       9,351.6       9,264.0      5,776     112,823       5,079.1  PushPop   TensorRT:node_Conv_5864 + node_relu_63                                                              
+      0.1        9,790,381      1,050       9,324.2       7,673.0      5,951      61,919       4,282.9  PushPop   TensorRT:node_Conv_5985                                                                             
+      0.1        9,787,587      1,050       9,321.5       8,873.5      5,571     119,245       6,760.5  PushPop   TensorRT:node_Conv_5876 + node_relu_75                                                              
+      0.1        9,776,881      1,050       9,311.3       7,840.0      6,295     229,204       7,720.2  PushPop   myelin-exec:node_MatMul_4064/MatMulAddFusion+node_MatMul_4054/MatMulAddFusion_myl167_31             
+      0.1        9,760,694      1,050       9,295.9       7,696.5      6,113     319,888      10,107.8  PushPop   myelin-exec:node_MatMul_4795/MatMulAddFusion+node_MatMul_4817/MatMulAddFusion_myl167_169            
+      0.1        9,750,303      1,050       9,286.0       7,971.5      5,949      42,120       3,506.4  PushPop   TensorRT:PWN(PWN(node_Sigmoid_3589), PWN(node_silu_13))                                             
+      0.1        9,749,061      1,050       9,284.8       9,354.5      5,769      48,859       3,858.1  PushPop   TensorRT:node_Conv_5855 + node_relu_54                                                              
+      0.1        9,705,713      1,050       9,243.5       7,697.5      6,021      73,321       4,275.3  PushPop   myelin-exec:node_MatMul_4197/MatMulAddFusion_myl167_60                                              
+      0.1        9,693,101      1,050       9,231.5       7,679.5      5,493     273,992       9,180.3  PushPop   myelin-exec:_gemm_mha_v2_myl167_68                                                                  
+      0.1        9,670,859      1,050       9,210.3       8,348.5      6,738      44,175       2,563.5  PushPop   myelin-exec:__myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_6                                
+      0.1        9,666,371      1,050       9,206.1       9,385.5      5,978      49,660       3,251.9  PushPop   TensorRT:node_Conv_5826                                                                             
+      0.1        9,665,512      1,050       9,205.2       7,746.0      6,249      64,668       4,376.9  PushPop   myelin-exec:node_MatMul_4044/MatMulAddFusion_myl167_29                                              
+      0.1        9,658,115      1,050       9,198.2       7,743.5      6,265      78,875       3,804.9  PushPop   TensorRT:node_Conv_5961 + node_add_258                                                              
+      0.1        9,648,834      1,050       9,189.4       7,636.0      6,040      76,498       3,969.0  PushPop   myelin-exec:node_MatMul_4780/MatMulAddFusion_myl167_162                                             
+      0.1        9,642,863      1,050       9,183.7       8,992.0      5,475     116,263       6,333.8  PushPop   TensorRT:node_Conv_5837 + node_relu_36                                                              
+      0.1        9,641,190      1,050       9,182.1       7,807.0      6,285      47,543       3,547.4  PushPop   myelin-exec:node_MatMul_5182/MatMulAddFusion_myl167_240                                             
+      0.1        9,624,664      1,050       9,166.3       7,715.5      5,910      79,117       4,192.3  PushPop   myelin-exec:node_MatMul_4397/MatMulAddFusion_myl167_98                                              
+      0.1        9,581,702      1,050       9,125.4       7,828.5      6,101      50,637       3,495.4  PushPop   myelin-exec:node_MatMul_4595/MatMulAddFusion+node_MatMul_4617/MatMulAddFusion_myl167_131            
+      0.1        9,568,991      1,050       9,113.3       7,571.5      5,788      83,935       4,332.5  PushPop   myelin-exec:node_MatMul_4580/MatMulAddFusion_myl167_124                                             
+      0.1        9,537,085      1,050       9,082.9       7,741.5      6,198     314,249      10,129.4  PushPop   myelin-exec:__myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_myl167…
+      0.1        9,519,528      1,050       9,066.2       7,536.0      5,641      72,942       4,971.8  PushPop   myelin-exec:node_MatMul_4850/MatMulAddFusion_myl167_183                                             
+      0.1        9,507,533      1,050       9,054.8       7,746.5      5,954      58,401       3,348.7  PushPop   myelin-exec:node_MatMul_4995/MatMulAddFusion+node_MatMul_5017/MatMulAddFusion_myl167_207            
+      0.1        9,480,972      1,050       9,029.5       7,893.0      6,368      54,666       3,200.2  PushPop   myelin-exec:node_MatMul_4270/MatMulAddFusion+node_MatMul_4260/MatMulAddFusion_myl167_71             
+      0.1        9,477,916      1,050       9,026.6       7,373.5      5,887     382,147      12,150.4  PushPop   myelin-exec:node_MatMul_5190/MatMulAddFusion_myl167_248                                             
+      0.1        9,464,158      1,050       9,013.5       9,040.0      5,639     120,509       5,297.0  PushPop   TensorRT:node_Conv_5852 + node_relu_51                                                              
+      0.1        9,444,516      1,050       8,994.8       9,109.0      5,767     114,689       5,225.3  PushPop   TensorRT:node_Conv_5867 + node_relu_66                                                              
+      0.1        9,428,844      1,050       8,979.9       7,718.5      6,374      46,244       3,245.4  PushPop   myelin-exec:node_MatMul_5186/MatMulAddFusion_myl167_246                                             
+      0.1        9,419,321      1,050       8,970.8       6,633.0      4,783   1,509,601      46,456.9  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_49                            
+      0.1        9,394,030      1,050       8,946.7       7,606.5      6,073      48,651       3,332.4  PushPop   myelin-exec:node_MatMul_4250/MatMulAddFusion_myl167_69                                              
+      0.1        9,363,477      1,050       8,917.6       7,457.5      6,088     346,681      10,854.6  PushPop   myelin-exec:node_MatMul_4986/MatMulAddFusion_myl167_208                                             
+      0.1        9,363,152      1,050       8,917.3       5,430.5      4,162   2,387,612      73,545.9  PushPop   myelin-exec:_gemm_mha_v2_myl167_144                                                                 
+      0.1        9,341,995      1,050       8,897.1       7,362.0      5,892      64,768       3,882.3  PushPop   TensorRT:node_Conv_5983                                                                             
+      0.1        9,327,915      1,050       8,883.7       7,679.5      5,927     193,758       6,721.2  PushPop   myelin-exec:_gemm_mha_v2_myl167_28                                                                  
+      0.1        9,326,486      1,050       8,882.4       7,484.5      6,071     112,016       4,501.7  PushPop   myelin-exec:node_MatMul_5050/MatMulAddFusion_myl167_221                                             
+      0.1        9,322,178      1,050       8,878.3       7,476.0      5,960      52,940       3,520.6  PushPop   myelin-exec:node_MatMul_4597/MatMulAddFusion_myl167_136                                             
+      0.1        9,311,363      1,050       8,868.0       7,547.0      6,078      76,064       3,532.6  PushPop   myelin-exec:node_MatMul_4797/MatMulAddFusion_myl167_174                                             
+      0.1        9,303,125      1,050       8,860.1       7,165.0      5,598     296,084      10,037.2  PushPop   myelin-exec:node_MatMul_4790/MatMulAddFusion_myl167_172                                             
+      0.1        9,293,450      1,050       8,850.9       7,396.0      5,849      46,837       3,814.5  PushPop   TensorRT:PWN(PWN(PWN(node_Sigmoid_3658), PWN(node_silu_16)), PWN(PWN(PWN(node_Sigmoid_3670), PWN(no…
+      0.1        9,275,411      1,050       8,833.7       7,631.0      5,995      32,299       2,764.9  PushPop   myelin-exec:node_MatMul_4786/MatMulAddFusion_myl167_170                                             
+      0.1        9,267,172      1,050       8,825.9       7,358.5      6,052      60,302       3,592.9  PushPop   TensorRT:node_Conv_5943 + node_add_254                                                              
+      0.1        9,264,098      1,050       8,823.0       7,025.0      5,636     591,519      18,301.1  PushPop   myelin-exec:node_MatMul_4588/MatMulAddFusion_myl167_133                                             
+      0.1        9,259,428      1,050       8,818.5       5,192.0      4,221   2,669,287      82,236.4  PushPop   myelin-exec:__myl_DivMulReshTranReshReshConcReshMoveMulSum_myl167_160                               
+      0.1        9,248,045      1,050       8,807.7       7,477.0      5,964     208,701       7,168.0  PushPop   myelin-exec:__myl_Topk_myl167_11                                                                    
+      0.1        9,217,599      1,050       8,778.7       7,647.5      6,343     120,384       4,660.7  PushPop   myelin-exec:__myl_Maxr_myl167_10                                                                    
+      0.1        9,205,605      1,050       8,767.2       7,522.5      6,216      47,087       3,220.0  PushPop   myelin-exec:node_MatMul_5001/MatMulAddFusion+node_MatMul_5009/MatMulAddFusion_myl167_216            
+      0.1        9,194,929      1,050       8,757.1       7,413.0      6,120      71,950       3,707.6  PushPop   myelin-exec:node_MatMul_3975/MatMulAddFusion_myl167_14                                              
+      0.1        9,190,396      1,050       8,752.8       8,838.0      5,571      60,011       4,044.2  PushPop   TensorRT:node_Conv_5873 + node_relu_72                                                              
+      0.1        9,189,123      1,050       8,751.5       7,406.5      6,103      67,933       4,191.3  PushPop   myelin-exec:node_MatMul_4870/MatMulAddFusion+node_MatMul_4860/MatMulAddFusion_myl167_185            
+      0.1        9,170,878      1,050       8,734.2       7,404.0      6,087      54,711       3,795.7  PushPop   myelin-exec:node_MatMul_4188/MatMulAddFusion_myl167_57                                              
+      0.1        9,170,017      1,050       8,733.3       7,260.0      5,438     535,829      16,563.5  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_myl167_70                     
+      0.1        9,161,263      1,050       8,725.0       7,437.5      6,031      62,388       3,859.9  PushPop   myelin-exec:node_MatMul_5188/MatMulAddFusion_myl167_247                                             
+      0.1        9,135,538      1,050       8,700.5       7,164.0      5,660     348,339      10,967.9  PushPop   myelin-exec:node_MatMul_4788/MatMulAddFusion_myl167_171                                             
+      0.1        9,101,693      1,050       8,668.3       7,454.5      5,808      56,881       3,084.7  PushPop   myelin-exec:node_MatMul_4386/MatMulAddFusion_myl167_94                                              
+      0.1        9,074,857      1,050       8,642.7       7,542.0      5,776      63,093       3,637.7  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCast_myl167_35                                            
+      0.1        9,063,542      1,050       8,631.9       7,401.5      5,537      46,556       3,052.4  PushPop   myelin-exec:node_MatMul_4390/MatMulAddFusion_myl167_96                                              
+      0.1        9,060,558      1,050       8,629.1       7,375.5      5,621      49,787       3,271.8  PushPop   myelin-exec:node_MatMul_4990/MatMulAddFusion_myl167_210                                             
+      0.1        9,051,404      1,050       8,620.4       7,273.0      5,801      49,931       3,330.9  PushPop   myelin-exec:node_MatMul_4650/MatMulAddFusion_myl167_145                                             
+      0.1        9,038,072      1,050       8,607.7       7,416.0      6,000      59,114       3,134.6  PushPop   myelin-exec:node_MatMul_4186/MatMulAddFusion_myl167_56                                              
+      0.1        9,023,357      1,050       8,593.7       7,386.5      6,012      47,326       2,731.3  PushPop   myelin-exec:node_MatMul_4999/MatMulAddFusion_myl167_214                                             
+      0.1        9,016,519      1,050       8,587.2       8,025.5      5,645      76,815       3,941.1  PushPop   TensorRT:node_Conv_5885 + node_relu_84                                                              
+      0.1        9,015,285      1,050       8,586.0       7,413.0      5,535      55,950       3,641.5  PushPop   myelin-exec:__myl_ReshReshReshReshReshConcGathCast_myl167_251                                       
+      0.1        8,992,253      1,050       8,564.1       7,330.0      5,727     107,068       4,124.2  PushPop   myelin-exec:node_MatMul_4670/MatMulAddFusion+node_MatMul_4660/MatMulAddFusion_myl167_147            
+      0.1        8,968,490      1,050       8,541.4       7,444.0      5,826      40,484       2,684.3  PushPop   myelin-exec:node_MatMul_4601/MatMulAddFusion+node_MatMul_4609/MatMulAddFusion_myl167_140            
+      0.1        8,946,825      1,050       8,520.8       7,230.5      5,643      45,240       2,920.2  PushPop   myelin-exec:node_MatMul_4450/MatMulAddFusion_myl167_107                                             
+      0.1        8,944,668      1,050       8,518.7       6,925.5      5,482      81,474       4,331.0  PushPop   TensorRT:node_upsample_nearest2d_4                                                                  
+      0.1        8,940,027      1,050       8,514.3       6,892.5      5,086     760,062      23,422.6  PushPop   myelin-exec:__myl_ReshMaxrSubExpSum_myl167_43                                                       
+      0.1        8,926,278      1,050       8,501.2       7,118.0      5,836      51,670       3,642.2  PushPop   myelin-exec:node_MatMul_4799/MatMulAddFusion_myl167_176                                             
+      0.1        8,886,309      1,050       8,463.2       7,366.5      5,941      76,909       4,041.2  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl112_10                            
+      0.1        8,836,882      1,050       8,416.1       7,253.5      5,526      81,480       4,400.9  PushPop   myelin-exec:__myl_ReshTranReshMove_myl167_65                                                        
+      0.1        8,733,520      1,050       8,317.6       7,170.5      5,664      39,897       2,824.6  PushPop   myelin-exec:node_MatMul_4399/MatMulAddFusion_myl167_100                                             
+      0.1        8,713,329      1,050       8,298.4       6,934.0      5,510      42,279       3,275.9  PushPop   myelin-exec:node_MatMul_4590/MatMulAddFusion_myl167_134                                             
+      0.1        8,703,398      1,050       8,289.0       6,850.0      5,452     293,552      10,494.1  PushPop   myelin-exec:__myl_ReshReplGathAdd_myl167_21                                                         
+      0.1        8,689,453      1,050       8,275.7       7,248.0      5,863      59,733       3,096.8  PushPop   myelin-exec:__myl_MulCastErfCastAddMulMul_myl112_12                                                 
+      0.1        8,679,865      1,050       8,266.5       5,253.5      4,119   2,040,719      62,838.3  PushPop   myelin-exec:__myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_myl167…
+      0.1        8,644,994      1,050       8,233.3       6,981.0      5,552      55,597       3,486.9  PushPop   myelin-exec:node_MatMul_4599/MatMulAddFusion_myl167_138                                             
+      0.1        8,602,373      1,050       8,192.7       5,225.5      4,055   2,046,882      63,045.9  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCast_myl167_188                                           
+      0.1        8,574,491      1,050       8,166.2       7,017.5      5,700      58,330       3,065.8  PushPop   myelin-exec:node_MatMul_4586/MatMulAddFusion_myl167_132                                             
+      0.1        8,564,604      1,050       8,156.8       7,329.0      5,657      54,756       2,491.0  PushPop   myelin-exec:__myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_myl167…
+      0.1        8,358,517      1,050       7,960.5       6,875.0      5,515      42,676       3,176.7  PushPop   myelin-exec:__myl_ReshAdd_myl167_63                                                                 
+      0.1        8,358,061      1,050       7,960.1       6,925.0      5,694      71,012       3,392.7  PushPop   myelin-exec:__myl_Cast_myl167_249                                                                   
+      0.1        8,308,406      1,050       7,912.8       6,739.0      5,368      83,911       4,169.1  PushPop   myelin-exec:__myl_ReshAddCastMeanSubMulMean_myl112_14                                               
+      0.1        8,301,386      1,050       7,906.1       6,806.0      5,313      54,328       3,764.5  PushPop   myelin-exec:__myl_Relu_myl167_19                                                                    
+      0.1        8,256,222      1,050       7,863.1       6,817.0      5,023      75,494       3,787.2  PushPop   myelin-exec:__myl_DivMulReshTranReshReshConcReshMoveMulSum_myl167_46                                
+      0.1        8,243,531      1,050       7,851.0       6,797.0      5,043      50,100       3,316.3  PushPop   myelin-exec:__myl_MaxMinMaxMinSubMaxMinDivLogAddSigm_myl167_59                                      
+      0.1        8,111,069      1,050       7,724.8       5,507.0      4,151     982,263      30,264.8  PushPop   myelin-exec:_gemm_mha_v2_myl167_106                                                                 
+      0.1        8,077,831      1,050       7,693.2       5,408.0      4,237   1,107,817      34,287.6  PushPop   myelin-exec:__myl_ReshTranReshMove_myl167_103                                                       
+      0.1        7,930,225      1,050       7,552.6       6,686.0      5,186      40,168       2,723.5  PushPop   myelin-exec:__myl_Tran_myl167_47                                                                    
+      0.1        7,897,553      1,050       7,521.5       5,893.5      4,161     233,367       8,431.5  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_117                                       
+      0.1        7,829,636      1,050       7,456.8       6,005.0      4,481     134,538       5,118.6  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_79                                        
+      0.1        7,636,836      1,050       7,273.2       5,240.0      4,095     954,025      29,427.0  PushPop   myelin-exec:__myl_Relu_myl167_61                                                                    
+      0.1        7,521,778      1,050       7,163.6       5,872.5      4,273      75,843       4,038.8  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_231                                       
+      0.1        7,500,699      1,050       7,143.5       4,950.5      3,968   1,110,275      34,253.2  PushPop   myelin-exec:__myl_Tran_myl167_123                                                                   
+      0.1        7,429,081      1,050       7,075.3       5,738.5      4,217      73,008       4,210.5  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_76                                        
+      0.1        7,291,700      1,050       6,944.5       5,427.5      4,355     488,300      15,125.4  PushPop   myelin-exec:__myl_ReshTranReshMove_myl167_179                                                       
+      0.1        7,245,974      1,050       6,900.9       5,656.0      4,047      64,403       3,454.7  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_193                                       
+      0.1        7,171,781      1,050       6,830.3       5,737.5      4,561      59,046       3,205.4  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_228                                       
+      0.1        7,167,775      1,050       6,826.5       5,608.0      4,422      74,354       4,155.2  PushPop   myelin-exec:__myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_myl167…
+      0.1        7,160,948      1,050       6,820.0       5,483.5      3,985      43,873       3,556.6  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_155                                       
+      0.1        7,124,479      1,050       6,785.2       5,617.5      4,154      52,681       3,295.9  PushPop   myelin-exec:_gemm_mha_v2_myl167_220                                                                 
+      0.1        7,072,785      1,050       6,736.0       5,582.0      4,373      66,540       3,418.8  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCast_myl167_74                                            
+      0.1        7,048,332      1,050       6,712.7       5,460.5      4,251     294,083       9,448.8  PushPop   myelin-exec:__myl_ReshAdd_myl167_215                                                                
+      0.1        7,019,029      1,050       6,684.8       5,531.0      4,383      59,685       3,784.2  PushPop   myelin-exec:__myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_myl167…
+      0.1        6,996,027      1,050       6,662.9       5,382.5      3,922     128,763       5,011.0  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_114                                       
+      0.0        6,961,180      1,050       6,629.7       5,453.0      3,955      66,396       3,895.9  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_152                                       
+      0.0        6,954,732      1,050       6,623.6       5,527.5      4,204      31,997       2,707.8  PushPop   myelin-exec:__myl_ReshMaxrSubExpSum_myl167_81                                                       
+      0.0        6,941,595      1,050       6,611.0       5,457.5      4,205      71,559       3,596.9  PushPop   myelin-exec:__myl_ReshTranReshMove_myl167_141                                                       
+      0.0        6,925,582      1,050       6,595.8       5,391.5      4,130     101,939       4,512.9  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCast_myl167_226                                           
+      0.0        6,925,354      1,050       6,595.6       5,573.5      4,216      55,558       3,208.5  PushPop   myelin-exec:__myl_ReshMaxrSubExpSum_myl167_233                                                      
+      0.0        6,896,145      1,050       6,567.8       5,551.0      4,326      61,360       3,371.7  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_myl167_184                    
+      0.0        6,887,388      1,050       6,559.4       5,419.5      4,238      61,152       3,563.9  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCastResh_myl167_190                                       
+      0.0        6,871,858      1,050       6,544.6       5,311.5      4,021      98,626       4,460.6  PushPop   myelin-exec:__myl_MaxMinMaxMinSubMaxMinDivLogAddSigm_myl167_97                                      
+      0.0        6,856,976      1,050       6,530.5       5,382.5      4,225      54,581       3,273.5  PushPop   myelin-exec:__myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_myl167…
+      0.0        6,852,825      1,050       6,526.5       5,516.0      4,318      75,956       3,623.5  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_myl167_222                    
+      0.0        6,836,772      1,050       6,511.2       5,312.5      4,323      47,951       3,134.8  PushPop   myelin-exec:__myl_DivMulReshTranReshReshConcReshMoveMulSum_myl167_84                                
+      0.0        6,791,845      1,050       6,468.4       5,433.0      4,209      34,776       2,628.4  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_myl167_108                    
+      0.0        6,756,454      1,050       6,434.7       5,277.0      4,022      49,935       3,334.0  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCast_myl167_112                                           
+      0.0        6,736,117      1,050       6,415.3       5,136.0      4,131     338,932      10,672.1  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_239                           
+      0.0        6,724,688      1,050       6,404.5       5,242.5      4,244      78,512       3,455.2  PushPop   myelin-exec:__myl_ReshTranReshMove_myl167_217                                                       
+      0.0        6,693,304      1,050       6,374.6       5,253.5      4,028      57,134       3,486.2  PushPop   myelin-exec:__myl_SlicReshMoveTranReshGridCast_myl167_150                                           
+      0.0        6,692,363      1,050       6,373.7       5,249.5      3,942      78,626       3,669.8  PushPop   myelin-exec:__myl_ReshMaxrSubExpSum_myl167_195                                                      
+      0.0        6,691,272      1,050       6,372.6       5,281.0      4,235      95,380       4,137.3  PushPop   myelin-exec:__myl_Relu_myl167_213                                                                   
+      0.0        6,687,170      1,050       6,368.7       5,370.0      4,394      41,586       2,627.9  PushPop   myelin-exec:__myl_DivMulReshTranReshReshConcReshMoveMulSum_myl167_236                               
+      0.0        6,670,411      1,050       6,352.8       5,373.5      4,302      57,746       2,977.6  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_myl167_146                    
+      0.0        6,666,598      1,050       6,349.1       5,194.5      4,105      81,040       3,592.0  PushPop   myelin-exec:__myl_DivMulReshTranReshReshConcReshMoveMulSum_myl167_122                               
+      0.0        6,658,555      1,050       6,341.5       5,820.5      3,438      46,640       2,958.2  PushPop   myelin-exec:__mye14105_myl112_3                                                                     
+      0.0        6,650,385      1,050       6,333.7       5,379.0      4,334      43,804       2,592.6  PushPop   myelin-exec:__myl_Relu_myl167_175                                                                   
+      0.0        6,637,611      1,050       6,321.5       5,154.0      4,096      91,753       4,223.0  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_87                            
+      0.0        6,621,723      1,050       6,306.4       5,367.5      4,425      83,254       3,519.7  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_242                           
+      0.0        6,609,685      1,050       6,294.9       5,220.0      4,210      32,517       2,634.5  PushPop   myelin-exec:__myl_DivMulReshTranReshReshConcReshMoveMulSum_myl167_198                               
+      0.0        6,593,297      1,050       6,279.3       5,201.5      4,037      44,320       3,390.5  PushPop   myelin-exec:__myl_Tran_myl167_85                                                                    
+      0.0        6,570,963      1,050       6,258.1       5,809.0      4,114      40,047       2,174.8  PushPop   myelin-exec:__mye14103_myl112_2                                                                     
+      0.0        6,553,197      1,050       6,241.1       5,203.0      3,845      31,082       2,409.2  PushPop   myelin-exec:__myl_ReshMaxrSubExpSum_myl167_119                                                      
+      0.0        6,548,995      1,050       6,237.1       5,302.0      4,243      56,361       3,042.4  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_52                            
+      0.0        6,494,662      1,050       6,185.4       5,181.0      4,084      40,475       2,789.2  PushPop   myelin-exec:__myl_MaxMinMaxMinSubMaxMinDivLogAddSigm_myl167_211                                     
+      0.0        6,494,539      1,050       6,185.3       5,037.0      3,758     151,960       5,312.9  PushPop   myelin-exec:__myl_ReshMaxrSubExpSum_myl167_157                                                      
+      0.0        6,493,539      1,050       6,184.3       5,046.0      4,047     166,075       6,004.0  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_128                           
+      0.0        6,490,424      1,050       6,181.4       5,097.0      3,937      63,330       3,129.7  PushPop   myelin-exec:__myl_MaxMinMaxMinSubMaxMinDivLogAddSigm_myl167_135                                     
+      0.0        6,428,242      1,050       6,122.1       5,179.0      4,240      52,041       3,072.5  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_204                           
+      0.0        6,417,633      1,050       6,112.0       5,150.5      3,992      36,249       2,534.5  PushPop   myelin-exec:__myl_MaxMinMaxMinSubMaxMinDivLogAddSigm_myl167_173                                     
+      0.0        6,414,806      1,050       6,109.3       5,101.0      4,042      64,505       3,259.6  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_201                           
+      0.0        6,375,960      1,050       6,072.3       5,076.5      4,099      55,529       3,021.8  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_125                           
+      0.0        6,375,824      1,050       6,072.2       5,012.5      4,083      61,706       3,322.5  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_163                           
+      0.0        6,366,046      1,050       6,062.9       5,159.0      3,956      23,042       2,061.4  PushPop   myelin-exec:__myl_ReshAdd_myl167_101                                                                
+      0.0        6,353,979      1,050       6,051.4       5,116.0      4,012      36,187       2,378.7  PushPop   myelin-exec:__myl_ReshAdd_myl167_177                                                                
+      0.0        6,333,149      1,050       6,031.6       5,095.0      4,013      32,612       2,333.2  PushPop   myelin-exec:__myl_Tran_myl167_237                                                                   
+      0.0        6,328,144      1,050       6,026.8       5,089.5      4,038      62,591       3,330.4  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_90                            
+      0.0        6,317,993      1,050       6,017.1       5,081.5      3,919      40,940       2,462.6  PushPop   myelin-exec:__myl_ReshAdd_myl167_139                                                                
+      0.0        6,230,135      1,050       5,933.5       5,030.0      3,974      53,759       2,473.6  PushPop   myelin-exec:__myl_Relu_myl167_137                                                                   
+      0.0        6,180,733      1,050       5,886.4       5,016.0      4,036      61,919       2,689.4  PushPop   myelin-exec:__myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_myl167_166                           
+      0.0        6,170,817      1,050       5,877.0       4,991.0      3,916      30,001       2,258.7  PushPop   myelin-exec:__myl_Tran_myl167_161                                                                   
+      0.0        6,161,235      1,050       5,867.8       4,945.0      3,892      43,992       2,634.2  PushPop   myelin-exec:__myl_Tran_myl167_199                                                                   
+      0.0        5,195,446      1,050       4,948.0       4,445.5      3,216      57,081       2,628.8  PushPop   myelin-exec:__mye321997_myl167_1                                                                    
+      0.0        4,410,005      1,050       4,200.0       3,792.5      2,688      47,662       2,467.5  PushPop   myelin-exec:__mye321999_myl167_2                                                                    
+      0.0        4,019,881      1,050       3,828.5       1,540.0      1,150   2,028,464      62,562.3  PushPop   myelin-exec:__mye14109_myl112_7                                                                     
+      0.0        3,660,720          2   1,830,360.0   1,830,360.0    505,583   3,155,137   1,873,517.6  StartEnd  myelin-exec:myelinGraphUnloadPersistent                                                             
+      0.0        3,568,912      2,100       1,699.5       1,365.0        660     422,290       9,233.9  StartEnd  myelin-exec:myelinTensorGetInputMemoryBatch                                                         
+      0.0        3,227,727      1,050       3,074.0       1,231.0        879   1,592,626      49,109.5  PushPop   myelin-exec:__mye322043_myl167_67                                                                   
+      0.0        3,140,757      1,050       2,991.2       1,759.0      1,240     981,703      30,257.4  PushPop   myelin-exec:exit^bb^signal^1_myl167_252                                                             
+      0.0        2,889,353      1,050       2,751.8       1,011.5        820   1,602,745      49,426.6  PushPop   myelin-exec:__mye322123_myl167_197                                                                  
+      0.0        2,710,419      1,050       2,581.4       1,834.0      1,311     455,825      14,085.0  PushPop   myelin-exec:__mye322021_myl167_33                                                                   
+      0.0        2,702,598      1,050       2,573.9       2,249.5      1,634      35,497       1,623.2  PushPop   myelin-exec:__mye14107_myl112_5                                                                     
+      0.0        2,595,970      1,050       2,472.4       2,159.0      1,528      41,440       1,826.8  PushPop   myelin-exec:__mye322017_myl167_4                                                                    
+      0.0        2,480,139      2,100       1,181.0         951.5        535     147,007       3,391.6  StartEnd  myelin-exec:myelinTensorGetOutputMemoryBatch                                                        
+      0.0        2,471,353      2,100       1,176.8         549.0        273   1,022,081      22,311.9  StartEnd  myelin-exec:myelinTensorSetInputMemoryBatch                                                         
+      0.0        2,409,235      1,050       2,294.5       1,859.0      1,229      44,058       1,762.7  PushPop   myelin-exec:__mye322041_myl167_66                                                                   
+      0.0        2,393,890      1,050       2,279.9       2,095.5        823      38,573       1,694.8  PushPop   TensorRT:Reformatting CopyNode for Output Tensor 0 to node_Conv_5911 + PWN(PWN(node_Sigmoid_3365), …
+      0.0        2,274,944      1,050       2,166.6       1,756.0      1,129      33,076       1,515.3  PushPop   myelin-exec:__mye322129_myl167_218                                                                  
+      0.0        2,272,269      1,050       2,164.1       1,812.0      1,243      34,273       1,658.6  PushPop   myelin-exec:__mye322003_myl167_8                                                                    
+      0.0        2,262,168      1,050       2,154.4       1,806.5      1,352      21,892       1,186.5  PushPop   myelin-exec:__mye322009_myl167_22                                                                   
+      0.0        2,220,750      1,050       2,115.0       1,765.5      1,285      18,981       1,101.2  PushPop   myelin-exec:__mye322103_myl167_167                                                                  
+      0.0        2,193,474      1,050       2,089.0       1,819.0      1,328      18,628       1,170.5  PushPop   myelin-exec:__mye322005_myl167_12                                                                   
+      0.0        2,182,179      1,050       2,078.3       1,248.0        970     492,600      15,223.3  PushPop   myelin-exec:__mye322061_myl167_92                                                                   
+      0.0        2,165,239      1,050       2,062.1       1,674.0      1,232      62,290       2,237.8  PushPop   myelin-exec:__mye322037_myl167_53                                                                   
+      0.0        2,162,462      1,050       2,059.5       1,507.0      1,022      33,621       1,888.7  PushPop   myelin-exec:__mye322085_myl167_142                                                                  
+      0.0        2,133,517      1,050       2,031.9       1,655.0      1,080      29,215       1,345.4  PushPop   myelin-exec:__mye322107_myl167_180                                                                  
+      0.0        2,113,353      1,050       2,012.7       1,687.5      1,118      32,450       1,584.3  PushPop   myelin-exec:__mye322143_myl167_229                                                                  
+      0.0        2,105,356      1,050       2,005.1       1,621.0      1,188      99,431       3,247.7  PushPop   myelin-exec:__mye322045_myl167_73                                                                   
+      0.0        2,099,382      1,050       1,999.4       1,544.5      1,043      32,295       1,543.6  PushPop   myelin-exec:__mye322063_myl167_104                                                                  
+      0.0        2,089,427      1,050       1,989.9       1,674.0      1,271      37,261       1,693.1  PushPop   myelin-exec:__mye322001_myl167_7                                                                    
+      0.0        2,076,154      1,050       1,977.3       1,653.0      1,130      18,296         990.7  PushPop   myelin-exec:__mye322147_myl167_243                                                                  
+      0.0        2,076,094      1,050       1,977.2       1,388.5      1,043     236,296       7,305.0  PushPop   myelin-exec:__mye322081_myl167_129                                                                  
+      0.0        2,051,307      1,050       1,953.6       1,702.0      1,102      17,774         893.6  PushPop   myelin-exec:__mye322067_myl167_111                                                                  
+      0.0        2,051,023      1,050       1,953.4       1,580.0      1,123      45,276       1,737.0  PushPop   myelin-exec:__mye322111_myl167_187                                                                  
+      0.0        2,031,694      1,050       1,934.9       1,554.5      1,105      16,347         982.6  PushPop   myelin-exec:__mye322059_myl167_91                                                                   
+      0.0        1,991,169      1,050       1,896.4       1,495.0      1,027      33,336       1,970.0  PushPop   myelin-exec:__mye322025_myl167_37                                                                   
+      0.0        1,970,762      1,050       1,876.9       1,579.5      1,183      29,976       1,385.0  PushPop   myelin-exec:__mye322033_myl167_39                                                                   
+      0.0        1,924,172      1,050       1,832.5       1,497.5      1,113      33,142       1,446.1  PushPop   myelin-exec:__mye322121_myl167_191                                                                  
+      0.0        1,913,304      1,050       1,822.2       1,495.5      1,020      28,656       1,422.2  PushPop   myelin-exec:__mye322133_myl167_225                                                                  
+      0.0        1,911,804      1,050       1,820.8       1,509.5      1,020      36,511       1,351.5  PushPop   myelin-exec:__mye322089_myl167_149                                                                  
+      0.0        1,871,671      1,050       1,782.5       1,374.5      1,050      34,952       1,492.1  PushPop   myelin-exec:__mye322125_myl167_205                                                                  
+      0.0        1,852,731      1,050       1,764.5       1,534.5        974      20,050         863.2  PushPop   myelin-exec:__mye322139_myl167_232                                                                  
+      0.0        1,849,185      1,050       1,761.1       1,520.5      1,094      35,805       1,398.4  PushPop   myelin-exec:__mye322013_myl167_25                                                                   
+      0.0        1,847,058      1,050       1,759.1       1,432.0      1,083      16,065         945.0  PushPop   myelin-exec:__mye322007_myl167_16                                                                   
+      0.0        1,819,786      1,050       1,733.1       1,452.5        992      21,438       1,087.9  PushPop   myelin-exec:__mye322073_myl167_118                                                                  
+      0.0        1,808,250      1,050       1,722.1       1,344.0        989      33,719       1,602.5  PushPop   myelin-exec:__mye322019_myl167_34                                                                   
+      0.0        1,779,808      1,050       1,695.1       1,457.5      1,021      20,992       1,049.3  PushPop   myelin-exec:__mye322029_myl167_42                                                                   
+      0.0        1,774,113      1,050       1,689.6       1,405.0      1,006      36,606       1,406.3  PushPop   myelin-exec:__mye322055_myl167_77                                                                   
+      0.0        1,773,464      1,050       1,689.0       1,409.0      1,017      19,723       1,110.3  PushPop   myelin-exec:__mye322077_myl167_115                                                                  
+      0.0        1,773,232      1,050       1,688.8       1,393.5        972      30,780       1,499.9  PushPop   myelin-exec:__mye322099_myl167_153                                                                  
+      0.0        1,747,820      1,050       1,664.6       1,323.0        977      18,098       1,197.2  PushPop   myelin-exec:__mye322011_myl167_23                                                                   
+      0.0        1,746,606      1,050       1,663.4       1,395.0      1,061      34,447       1,336.0  PushPop   myelin-exec:__mye322117_myl167_194                                                                  
+      0.0        1,719,499      1,050       1,637.6       1,268.0        981      46,820       1,657.2  PushPop   myelin-exec:__mye322047_myl167_75                                                                   
+      0.0        1,715,727      1,050       1,634.0       1,394.0      1,046      12,815         583.5  PushPop   myelin-exec:__mye322051_myl167_80                                                                   
+      0.0        1,705,922      1,050       1,624.7       1,310.5        984      22,476       1,079.8  PushPop   myelin-exec:__mye322091_myl167_151                                                                  
+      0.0        1,696,078      1,050       1,615.3       1,293.5        936      19,073       1,229.7  PushPop   myelin-exec:__mye322027_myl167_40                                                                   
+      0.0        1,691,808      1,050       1,611.2       1,226.0        963      36,670       1,697.5  PushPop   myelin-exec:__mye322113_myl167_189                                                                  
+      0.0        1,677,507      1,050       1,597.6       1,147.5        913      45,280       2,643.5  PushPop   myelin-exec:__mye322053_myl167_82                                                                   
+      0.0        1,657,154      1,050       1,578.2       1,216.5        889      46,046       1,843.3  PushPop   myelin-exec:__mye322049_myl167_78                                                                   
+      0.0        1,648,290      1,050       1,569.8       1,328.5        972      23,530         895.4  PushPop   myelin-exec:__mye322095_myl167_156                                                                  
+      0.0        1,645,097      1,050       1,566.8       1,255.0        988      16,676         919.5  PushPop   myelin-exec:__mye322069_myl167_113                                                                  
+      0.0        1,639,272      1,050       1,561.2       1,228.5        941      14,285         841.9  PushPop   myelin-exec:__mye322039_myl167_54                                                                   
+      0.0        1,638,753      1,050       1,560.7       1,222.0        963      21,483       1,068.8  PushPop   myelin-exec:__mye322135_myl167_227                                                                  
+      0.0        1,637,129      1,050       1,559.2       1,246.5        965      31,057       1,430.6  PushPop   myelin-exec:__mye322023_myl167_36                                                                   
+      0.0        1,629,408      1,050       1,551.8       1,137.5        879      21,888       1,317.1  PushPop   myelin-exec:__mye322065_myl167_105                                                                  
+      0.0        1,616,375      1,050       1,539.4       1,145.5        860      48,292       1,735.0  PushPop   myelin-exec:__mye322131_myl167_219                                                                  
+      0.0        1,606,048      1,050       1,529.6       1,244.5        975      22,836       1,008.1  PushPop   myelin-exec:__mye322015_myl167_27                                                                   
+      0.0        1,605,942      1,050       1,529.5       1,248.0        909      11,486         686.3  PushPop   myelin-exec:__mye322127_myl167_206                                                                  
+      0.0        1,600,679      1,050       1,524.5       1,153.0        909      53,043       2,165.3  PushPop   myelin-exec:__mye322031_myl167_44                                                                   
+      0.0        1,597,127      1,050       1,521.1       1,199.0        923      15,508       1,005.0  PushPop   myelin-exec:exit^bb^wait^1_myl167_253                                                               
+      0.0        1,597,124      1,050       1,521.1       1,440.5        560      13,904         791.4  PushPop   TensorRT:Reformatting CopyNode for Input Tensor 0 to node_upsample_nearest2d_4                      
+      0.0        1,579,171      1,050       1,504.0       1,126.0        859      20,283       1,243.0  PushPop   myelin-exec:__mye322087_myl167_143                                                                  
+      0.0        1,565,599      1,050       1,491.0       1,154.5        866      25,305       1,151.8  PushPop   myelin-exec:__mye322109_myl167_181                                                                  
+      0.0        1,552,544      1,050       1,478.6       1,154.0        907      16,717         959.4  PushPop   myelin-exec:__mye322083_myl167_130                                                                  
+      0.0        1,539,152      1,050       1,465.9       1,158.0        896      21,568       1,019.4  PushPop   myelin-exec:__mye322105_myl167_168                                                                  
+      0.0        1,538,379      1,050       1,465.1       1,156.0        865      18,533       1,042.1  PushPop   myelin-exec:__mye322115_myl167_192                                                                  
+      0.0        1,524,662      1,050       1,452.1       1,152.0        891      19,474         957.1  PushPop   myelin-exec:__mye322093_myl167_154                                                                  
+      0.0        1,517,905      1,050       1,445.6       1,162.5        911      18,730         979.9  PushPop   myelin-exec:__mye322075_myl167_120                                                                  
+      0.0        1,516,494      1,050       1,444.3       1,122.0        857      20,287       1,102.9  PushPop   myelin-exec:__mye322137_myl167_230                                                                  
+      0.0        1,516,069      1,050       1,443.9       1,156.5        897      12,091         648.6  PushPop   myelin-exec:__mye322149_myl167_244                                                                  
+      0.0        1,505,182      1,050       1,433.5       1,145.5        897      18,519         807.0  PushPop   myelin-exec:__mye322071_myl167_116                                                                  
+      0.0        1,492,636      1,050       1,421.6       1,093.0        899      36,181       1,814.4  PushPop   myelin-exec:__mye322119_myl167_196                                                                  
+      0.0        1,471,463      1,050       1,401.4       1,153.0        917      13,671         768.9  PushPop   myelin-exec:__mye322141_myl167_234                                                                  
+      0.0        1,470,937      1,050       1,400.9       1,091.0        856      56,526       2,264.7  PushPop   myelin-exec:__mye322035_myl167_45                                                                   
+      0.0        1,462,979      1,050       1,393.3       1,106.0        836      42,835       1,731.7  PushPop   myelin-exec:__mye322145_myl167_235                                                                  
+      0.0        1,409,238      1,050       1,342.1       1,078.0        905      11,964         674.1  PushPop   myelin-exec:__mye322097_myl167_158                                                                  
+      0.0        1,367,306      1,050       1,302.2       1,040.0        838      21,014       1,082.9  PushPop   myelin-exec:__mye322057_myl167_83                                                                   
+      0.0        1,345,752      2,100         640.8         491.0        232      32,364       1,216.6  StartEnd  myelin-exec:myelinTensorSetOutputMemoryBatch                                                        
+      0.0        1,305,332      1,050       1,243.2         991.0        821      25,297         893.0  PushPop   myelin-exec:__mye322101_myl167_159                                                                  
+      0.0        1,287,070      1,050       1,225.8       1,010.5        825      13,514         536.1  PushPop   myelin-exec:__mye322079_myl167_121                                                                  
+      0.0        1,128,024      1,050       1,074.3         916.0        609      25,865       1,111.7  PushPop   TensorRT:Reformatting CopyNode for Output Tensor 0 to node_Conv_5929 + PWN(PWN(node_Sigmoid_3471), …
+      0.0          900,499      1,050         857.6         772.5        486       7,540         336.2  PushPop   TensorRT:Reformatting CopyNode for Input Tensor 0 to node_upsample_nearest2d_3                      
+      0.0           33,972          1      33,972.0      33,972.0     33,972      33,972           0.0  StartEnd  :compilerDeinitialize                                                                               
+      0.0           11,741          2       5,870.5       5,870.5      4,141       7,600       2,445.9  StartEnd  :myelinBinaryGraphCreate                                                                            
+      0.0            3,553          1       3,553.0       3,553.0      3,553       3,553           0.0  StartEnd  :compilerInitialize                                                                                 
+      0.0            3,058          2       1,529.0       1,529.0      1,489       1,569          56.6  StartEnd  myelin-exec:myelinGraphResolveShapes                                                                
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/osrt_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain OS Runtime trace data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls   Avg (ns)     Med (ns)    Min (ns)    Max (ns)   StdDev (ns)            Name           
+ --------  ---------------  ---------  -----------  -----------  ---------  ----------  -----------  -------------------------
+     60.5    8,492,968,299      7,354  1,154,877.4      6,911.5      2,207  21,600,067  2,896,248.0  cudaStreamSynchronize    
+     10.2    1,425,666,132      9,601    148,491.4     15,421.0        315  31,719,545    489,670.6  cudaMemcpyAsync          
+     10.0    1,398,214,639    154,396      9,056.0      6,529.0      3,781  18,859,272    113,274.2  cudaLaunchKernel         
+      6.8      953,392,047    147,000      6,485.7      5,624.5      3,090  10,053,930     39,925.0  cuLaunchKernelEx         
+      6.0      849,286,097    131,250      6,470.8      5,755.0      3,214   6,762,675     32,740.6  cuLaunchKernel           
+      3.1      428,948,107      4,262    100,644.8     70,594.5     34,500   3,205,511    144,015.0  cuModuleLoadFatBinary    
+      1.1      157,098,290      4,326     36,314.9     19,089.5      7,410   8,109,518    152,858.2  cuModuleUnload           
+      0.6       89,338,098      9,606      9,300.2      4,844.0        416  12,150,510    131,808.0  cudaMemsetAsync          
+      0.4       56,514,910     39,900      1,416.4      1,131.0        584     452,581      2,604.1  cuEventRecord            
+      0.4       53,326,893     47,250      1,128.6        747.0        491   2,024,006     12,137.1  cuStreamWaitEvent        
+      0.2       25,590,587      2,000     12,795.3     11,379.5      6,137      68,520      6,244.5  cudaEventRecordWithFlags 
+      0.2       21,585,517      2,060     10,478.4     13,184.5      1,537     878,587     20,673.9  cudaDeviceSynchronize    
+      0.1       20,228,281      7,251      2,789.7      1,905.0        695      50,184      2,815.1  cudaStreamIsCapturing    
+      0.1       14,515,234          7  2,073,604.9  1,506,850.0  1,475,865   3,999,487    972,039.0  cudaGetDeviceProperties  
+      0.1       13,686,202        122    112,182.0      3,306.0      1,634   5,654,232    654,116.3  cudaFree                 
+      0.1       11,646,984         64    181,984.1     96,450.5     70,156     566,788    150,867.3  cuModuleLoadData         
+      0.1        8,290,591          1  8,290,591.0  8,290,591.0  8,290,591   8,290,591          0.0  cudaMallocAsync          
+      0.0        6,821,770          6  1,136,961.7    743,760.5     63,639   2,575,012  1,072,374.3  cuLibraryUnload          
+      0.0        5,616,160      2,000      2,808.1      3,037.0        856      32,076      2,315.8  cudaEventQuery           
+      0.0        3,771,786        111     33,980.1      7,126.0      3,748     845,584    102,885.2  cudaMalloc               
+      0.0        1,470,345          3    490,115.0     27,017.0     17,783   1,425,545    810,119.3  cudaHostAlloc            
+      0.0        1,272,325         38     33,482.2      3,426.0      2,537   1,076,154    173,781.8  cudaStreamDestroy        
+      0.0        1,193,977        912      1,309.2      1,215.0        774      17,667        944.6  cudaEventCreateWithFlags 
+      0.0          644,375      1,676        384.5        355.0        172       9,333        318.7  cuGetProcAddress_v2      
+      0.0          551,612         33     16,715.5      3,514.0      2,731     179,102     41,889.4  cudaStreamCreateWithFlags
+      0.0          533,424        912        584.9        500.0        414      11,805        484.5  cudaEventDestroy         
+      0.0          226,531          5     45,306.2     46,575.0     10,781      76,910     27,223.9  cudaMemGetInfo           
+      0.0          177,067          5     35,413.4     25,420.0     16,952      74,219     23,760.0  cuMemcpyAsync            
+      0.0          130,811          5     26,162.2     21,033.0      4,870      72,039     27,335.4  cudaStreamCreate         
+      0.0           53,227          5     10,645.4      5,533.0      2,867      21,832      9,388.3  cuStreamCreate           
+      0.0           40,467         40      1,011.7        548.5        509      10,299      1,847.3  cuEventCreate            
+      0.0           29,744          2     14,872.0     14,872.0     12,800      16,944      2,930.3  cudaFreeHost             
+      0.0           25,122          5      5,024.4      4,471.0      2,485       9,059      2,749.4  cuStreamDestroy_v2       
+      0.0           17,322         40        433.1        343.5        267       1,374        252.1  cuEventDestroy_v2        
+      0.0           16,975          5      3,395.0      2,692.0      1,334       5,904      2,203.0  cuStreamSynchronize      
+      0.0           15,526          7      2,218.0        516.0        275       8,830      3,216.0  cuModuleGetLoadingMode   
+      0.0           15,502          6      2,583.7      2,756.0      1,750       3,183        615.0  cuInit                   
+      0.0            9,598          1      9,598.0      9,598.0      9,598       9,598          0.0  cudaEventRecord          
+      0.0            9,504          4      2,376.0      2,340.5      1,963       2,860        377.0  cuCtxSetCurrent          
+      0.0            4,666          2      2,333.0      2,333.0      1,091       3,575      1,756.5  cudaGetDriverEntryPoint  
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances  Avg (ns)   Med (ns)   Min (ns)  Max (ns)  StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  ---------  ---------  --------  --------  -----------  ----------------------------------------------------------------------------------------------------
+     27.1    3,582,468,114     33,600  106,621.1   73,501.0    62,046   898,627     92,054.5  trt_turing_h1688cudnn_128x128_ldg8_relu_exp_small_nhwc_tn_v1                                        
+     10.8    1,426,426,375     27,300   52,250.1   47,262.0    42,143   197,946     13,470.6  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize64x64x64_stage1_warpsize2x2x1…
+      9.2    1,223,075,928     30,450   40,166.7   35,039.0    29,887   166,555     13,385.3  trt_turing_h1688gemm_128x128_ldg8_relu_nn_v1                                                        
+      4.5      593,832,016     13,650   43,504.2   46,431.0    14,976   144,796     18,882.6  trt_turing_h1688gemm_128x128_ldg8_relu_tn_v1                                                        
+      4.0      535,989,898      6,300   85,077.8   88,365.0    63,102   241,112     19,172.2  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize64x64x64_stage1_warpsize2x2x1…
+      3.1      405,486,086      8,400   48,272.2   22,656.0    17,760   235,577     36,065.0  trt_turing_h1688cudnn_128x128_ldg8_relu_exp_interior_nhwc_linkable_tn_v1                            
+      3.0      403,530,531      3,150  128,104.9  127,484.0   126,076   188,250      5,458.9  trt_volta_h884gemm_128x64_ldg8_relu_nn_v1                                                           
+      2.8      374,147,330      1,050  356,330.8  356,564.0   308,342   528,335     17,969.1  sm75_xmma_gemm_f16f16_f16f16_f16_nn_n_tilesize128x256x32_stage1_warpsize2x4x1_tensor16x8x8_execute_…
+      2.0      266,623,047      3,150   84,642.2   83,229.0    73,566   176,346      9,906.3  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize256x64x32_stage1_warpsize4x1x…
+      2.0      260,431,695     27,300    9,539.6    9,567.0     6,495    29,951      2,174.3  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize64x64x64_stage1_warpsize2x2x1_tensor16x8x8_execute_ke…
+      1.9      255,127,754     32,550    7,838.0    7,232.0     5,696    41,663      1,932.8  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize64x32x64_stage1_warpsize2x2x1_tensor16x8x8_execute_ke…
+      1.9      250,593,700      5,250   47,732.1   46,815.0    33,471   148,956     11,395.5  trt_turing_h1688gemm_256x128_ldg8_relu_stages_32x1_nn_v1                                            
+      1.7      230,507,388      6,300   36,588.5   35,519.0    32,703    86,141      4,978.8  __myl_DivMulReshTranReshReshConcReshMoveMulSum_0xac26158ad4e8cd777a8151b1d4ff0d20                   
+      1.6      215,399,530      3,150   68,380.8   67,006.0    59,550   160,027      9,906.6  trt_turing_h1688cudnn_256x128_ldg8_relu_exp_small_nhwc_tn_v1                                        
+      1.3      175,227,252      2,100   83,441.5   82,782.0    80,574   144,987      5,636.5  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize64x32x64_stage1_warpsize2x1x2…
+      1.2      165,199,147      2,100   78,666.3   78,973.0    64,446   191,034     13,029.9  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize64x64x64_stage1_warpsize2x2x1…
+      1.2      154,322,386     11,550   13,361.2    5,024.0     2,400    71,262     18,582.8  generatedNativePointwise                                                                            
+      1.1      150,223,449      6,300   23,845.0   23,711.0    15,904    49,246      2,893.9  __myl_SlicReshMoveTranReshGridCastResh_0xe83aedf8fd728c061fd7f88e7250bc6a                           
+      1.1      147,635,031      6,300   23,434.1   23,168.0    16,864    52,767      2,978.5  __myl_SlicReshMoveTranReshGridCastResh_0x71fdd1166f3b410a3f4ec287d978876c                           
+      1.1      143,510,473      1,050  136,676.6  134,299.5   122,620   290,231     16,322.4  trt_turing_h1688cudnn_256x64_ldg8_relu_exp_small_nhwc_tn_v1                                         
+      1.0      126,316,935      6,300   20,050.3   19,295.5    15,520    51,038      2,942.8  __myl_SlicReshMoveTranReshGridCast_0xfa42222dd31dc706ee5ed15b720beed9                               
+      0.9      119,448,886      2,100   56,880.4   57,326.5    38,271    76,030     18,103.0  sm50_xmma_pooling_coalescedC_NHWC_kAVERAGE_3_False_execute_kernel_trt                               
+      0.9      117,969,066      1,050  112,351.5  109,916.0   106,141   233,016     11,514.1  trt_turing_h1688cudnn_256x128_ldg8_relu_exp_medium_nhwc_tn_v1                                       
+      0.9      114,344,117      1,050  108,899.2  105,532.0    99,261   247,352     14,031.7  trt_turing_h1688cudnn_128x128_ldg8_relu_exp_small_nhwc_linkable_tn_v1                               
+      0.7       98,889,516      1,050   94,180.5   92,573.0    83,389   206,489     12,089.8  sm75_xmma_fprop_implicit_gemm_indexed_wo_smem_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize128x32x64_sta…
+      0.7       89,547,917      6,300   14,214.0   13,920.0    12,768    28,415      1,440.1  sm75_xmma_gemm_f16f16_f16f32_f32_nn_n_tilesize64x128x32_stage1_warpsize2x2x1_tensor16x8x8_execute_k…
+      0.7       87,263,799      5,250   16,621.7   16,160.0    14,752    40,159      2,289.0  _gemm_mha_v2_0x2e0161b02789e3dc37515bd8104d8d26                                                     
+      0.6       85,291,019      1,050   81,229.5   79,229.5    74,109   182,298     10,753.8  sm75_xmma_fprop_implicit_gemm_indexed_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize64x64x64_stage1_warps…
+      0.6       78,741,765      1,050   74,992.2   74,174.0    73,213   127,612      5,092.7  sm50_xmma_pooling_max_nhwc_FP16FP32_WINDOWSIZE_3_NOT_PROPAGATE_NAN_2D_execute_kernel_trt            
+      0.5       64,951,006      1,050   61,858.1   63,710.0    36,190    71,326      6,975.4  __myl_CastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0x7f82be150ef60a2d5d5d136ac1bddbfc                  
+      0.5       64,631,056      1,050   61,553.4   60,286.0    55,710   132,508      7,543.5  sm75_xmma_gemm_f16f16_f16f16_f16_nn_n_tilesize128x128x32_stage1_warpsize2x2x1_tensor16x8x8_execute_…
+      0.5       60,560,535      1,050   57,676.7   57,662.0    56,062    59,358        513.9  __myl_ReshReshReshConcTranMul_0x8847dc8f57f2d1c51c355da700fb4ef6                                    
+      0.4       49,498,344      1,050   47,141.3   46,958.5    44,767    66,909      1,934.1  sm75_xmma_fprop_implicit_gemm_indexed_wo_smem_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize128x32x16_sta…
+      0.4       48,644,258      1,050   46,327.9   46,238.0    45,375    55,486        835.0  void CUTENSOR_NAMESPACE::permutationKernelPLC3<CUTENSOR_NAMESPACE::VectorWrite2DTensorView<(unsigne…
+      0.4       48,187,355      3,150   15,297.6   18,783.0     5,855    41,119      6,474.2  void genericReformat::copyPackedKernel<__half, __half, (bool)0, (bool)1, genericReformat::ArrayN<(i…
+      0.4       48,032,788      2,100   22,872.8   22,047.0    11,391    55,454      3,345.8  sm75_xmma_gemm_f16f16_f16f16_f16_nn_n_tilesize64x64x64_stage1_warpsize2x2x1_tensor16x8x8_execute_ke…
+      0.3       44,179,503      1,050   42,075.7   42,111.0    27,424    73,758      3,795.4  trt_turing_h1688gemm_128x256_ldg8_relu_nn_v1                                                        
+      0.3       40,810,438      1,050   38,867.1   36,478.5    33,119   143,547      8,120.3  __myl_Topk_0xb633f133019bea680c8d30ded648f64a                                                       
+      0.3       38,117,387      1,050   36,302.3   35,007.0    32,351    80,702      4,672.1  trt_turing_h1688gemm_128x256_ldg8_relu_tn_v1                                                        
+      0.3       37,945,791      1,050   36,138.8   34,782.5    31,903    86,045      5,065.2  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize128x64x64_stage1_warpsize2x2x1_tensor16x8x8_execute_k…
+      0.3       35,147,729      6,300    5,579.0    5,376.0     4,896    14,656        765.4  sm75_xmma_gemm_f16f16_f16f32_f32_tn_n_tilesize32x32x64_stage1_warpsize2x2x1_tensor16x8x8_aligna4_al…
+      0.3       34,982,053     12,600    2,776.4    2,751.0     2,367     5,920        332.6  __myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0xdf9e68c3945b918a56110be66e5bf6f6               
+      0.3       34,749,760      6,300    5,515.8    5,376.0     4,800    12,735        715.0  sm75_xmma_gemm_f16f16_f16f16_f16_nn_n_tilesize64x32x64_stage1_warpsize2x2x1_tensor16x8x8_aligna4_al…
+      0.3       34,575,109      2,100   16,464.3   16,288.0    14,592    32,511      1,737.2  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize64x128x32_stage1_warpsize2x2x…
+      0.2       32,892,703      6,300    5,221.1    5,151.0     2,240    12,832        695.8  __myl_ReshMaxrSubExpSum_0x004974b390788cee9d624a05a85b7246                                          
+      0.2       31,671,998      1,050   30,163.8   29,151.0    27,167    68,062      3,813.1  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize128x128x64_stage1_warpsize2x2x1_tensor16x8x8_execute_…
+      0.2       30,468,019      1,050   29,017.2   28,576.0    26,367    57,758      2,823.7  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize128x32x32_stage1_warpsize4x1x…
+      0.2       30,451,082      1,050   29,001.0   27,935.0    25,887    67,966      3,987.2  trt_turing_h1688gemm_128x256_ldg8_relu_stages_32x1_nn_v1                                            
+      0.2       29,095,415      1,050   27,709.9   27,039.0    25,215    60,094      3,246.0  void at::native::radixSortKVInPlace<(int)-2, (int)-1, (int)32, (int)32, float, long, unsigned int>(…
+      0.2       28,101,107      2,100   13,381.5   14,767.0     3,007    25,503     10,004.1  ResizeVectorizedH2x4NearestKernel                                                                   
+      0.2       27,284,459      1,050   25,985.2   25,215.0    23,232    60,510      3,505.5  trt_turing_h1688gemm_128x128_ldg8_relu_stages_32x1_nn_v1                                            
+      0.2       26,726,847      1,050   25,454.1   24,543.0    22,303    59,870      3,601.1  _gemm_mha_v2_0x91cc5b05d304aa32eae2985bcdb41378                                                     
+      0.2       25,782,457      1,050   24,554.7   24,335.5    23,071    40,735      1,603.5  void CUTENSOR_NAMESPACE::permutationKernelPLC3<CUTENSOR_NAMESPACE::VectorWrite2DTensorView<(unsigne…
+      0.2       25,254,137      1,050   24,051.6   23,935.0    20,287    45,502      2,085.7  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize64x32x64_stage1_warpsize2x2x1_tensor16x8x8_aligna4_al…
+      0.2       23,083,592      6,300    3,664.1    3,552.0     3,200     8,320        480.4  __myl_Tran_0x63cc8791b736b65f28cffa90b0d42c63                                                       
+      0.2       22,672,644      1,050   21,593.0   21,600.0    18,207    29,791      1,105.1  __myl_Maxr_0xa134795fcb3b98b80ff1348e7c26e45c                                                       
+      0.2       20,852,489      1,050   19,859.5   19,840.0    19,423    21,631        201.5  sm50_xmma_pooling_coalescedC_NHWC_kAVERAGE_2_False_execute_kernel_trt                               
+      0.1       18,716,042      6,300    2,970.8    2,880.0     2,655     6,528        370.5  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize64x64x64_stage1_warpsize2x2x1_tensor16x8x8_execute_sp…
+      0.1       17,772,439      1,050   16,926.1   16,447.0    14,880    40,542      2,332.3  _gemm_mha_v2_0x90d83ac6972bc6f1e01c8c1b16582a42                                                     
+      0.1       17,197,673      5,250    3,275.7    3,168.0     2,304     9,631        654.0  __myl_ReshTranReshMove_0x52151b83b40179f63cd8428c3dd9a8ca                                           
+      0.1       16,438,657      5,250    3,131.2    3,040.0     2,688     7,040        393.5  __myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_0xfb28bdc2ba4a2babcf7606affc1edb19        
+      0.1       11,500,830      5,250    2,190.6    2,144.0     1,951     4,672        262.6  __myl_ReshAdd_0xabd825b6fd98b0b55187808ff10a8276                                                    
+      0.1       11,418,593      4,200    2,718.7    2,560.0     2,272     6,848        413.5  void at::native::mbtopk::computeBlockDigitCounts<float, unsigned int, unsigned int, (int)1>(at::cud…
+      0.1       11,110,507      6,300    1,763.6    1,728.0     1,536     3,904        217.6  __myl_Relu_0xe8bfc8ba616d8cc85abfe45db25fd87e                                                       
+      0.1       10,385,995      4,200    2,472.9    2,432.0     2,016     5,440        300.5  void at::native::mbtopk::computeBlockwiseWithinKCounts<unsigned int, float>(T1 *, short *, unsigned…
+      0.1       10,295,377      5,250    1,961.0    1,920.0     1,727     4,191        222.1  __myl_MaxMinMaxMinSubMaxMinDivLogAddSigm_0x77dd3c68234a66cb6aec7dca42156ac9                         
+      0.1       10,032,462      4,200    2,388.7    2,336.0     2,112     5,344        298.8  at::native::mbtopk::computeDigitCumSum(short *, unsigned int *, unsigned int)                       
+      0.1        9,868,807      1,050    9,398.9    9,151.0     8,415    21,664      1,223.8  sm75_xmma_fprop_implicit_gemm_f16f16_f16f16_f16_nhwckrsc_nhwc_tilesize64x64x64_stage1_warpsize2x2x1…
+      0.1        9,632,514      5,250    1,834.8    1,792.0     1,631     4,000        224.4  __myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_0x18adaff745cf9d66…
+      0.1        8,635,332      1,050    8,224.1    7,936.0     7,359    18,751      1,103.9  __myl_Resh_0x3f9b0a7662b481db461b0411b6ff2b9d                                                       
+      0.1        8,559,356      1,050    8,151.8    8,032.0     5,056    18,975      1,161.6  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize32x32x64_stage1_warpsize2x2x1_tensor16x8x8_execute_ke…
+      0.1        8,482,047      4,200    2,019.5    1,888.0     1,696     4,896        300.2  void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::n…
+      0.1        8,428,990      4,200    2,006.9    1,920.0     1,728     4,544        257.9  void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::n…
+      0.1        8,142,362      1,050    7,754.6    7,615.0     7,072    14,783        697.6  void at::native::elementwise_kernel<(int)128, (int)4, void at::native::gpu_kernel_impl<at::native::…
+      0.1        7,331,858      3,150    2,327.6    2,272.0     1,984     5,344        309.6  void at_cuda_detail::cub::DeviceSelectSweepKernel<at_cuda_detail::cub::detail::device_select_policy…
+      0.1        7,239,354      2,100    3,447.3    3,424.0     2,880     8,480        515.8  void at_cuda_detail::cub::DeviceScanByKeyKernel<at_cuda_detail::cub::DeviceScanByKeyPolicy<at_cuda_…
+      0.1        6,883,582      1,050    6,555.8    6,400.0     5,760    13,727        728.1  void at::native::_scatter_gather_elementwise_kernel<(int)128, (int)8, void at::native::_cuda_scatte…
+      0.1        6,664,605      1,050    6,347.2    6,144.0     5,408    14,784        883.5  __myl_MulCastErfCastAddMulMul_0xefab90a7733dd12e350101aa80ac40ee                                    
+      0.0        6,132,476      1,050    5,840.5    5,760.0     4,447    13,567        842.0  void at::native::mbtopk::gatherTopK<float, unsigned int, (int)1>(at::cuda::detail::TensorInfo<const…
+      0.0        6,087,773      3,150    1,932.6    1,888.0     1,695     4,320        240.5  void at_cuda_detail::cub::DeviceReduceSingleTileKernel<at_cuda_detail::cub::DeviceReducePolicy<int,…
+      0.0        5,906,593      3,150    1,875.1    1,824.0     1,631     4,128        237.9  void at::native::vectorized_elementwise_kernel<(int)4, void at::native::compare_scalar_kernel<float…
+      0.0        5,526,231      1,050    5,263.1    5,152.0     4,575    10,912        603.9  sm75_xmma_gemm_f16f16_f16f16_f16_tn_n_tilesize128x128x64_stage1_warpsize2x2x1_tensor16x8x8_execute_…
+      0.0        4,929,649      1,050    4,694.9    4,608.0     4,096     9,376        470.8  __myl_ReshAddCastMeanSubMulMean_0x464cf87718731880b430c4202c74dc78                                  
+      0.0        4,764,987      1,050    4,538.1    4,448.0     3,999     9,951        568.8  void at::native::index_elementwise_kernel<(int)128, (int)4, void at::native::gpu_index_kernel<void …
+      0.0        4,743,331      1,050    4,517.5    4,352.0     3,968     9,248        545.2  __myl_AddSqrtDivMulCastMulAddReshTranResh_0xe4c282588996b6cd020771d9233fe89b                        
+      0.0        4,711,460      1,050    4,487.1    4,352.0     4,064     9,824        498.3  __myl_TranAdd_0xfb369f51cd1423d7b6caaab89c49acdc                                                    
+      0.0        4,702,082      1,050    4,478.2    4,352.0     4,000     9,568        520.8  void at::native::index_elementwise_kernel<(int)128, (int)4, void at::native::gpu_index_kernel<void …
+      0.0        3,843,639      1,050    3,660.6    3,552.0     3,168     7,680        452.0  __myl_AddCastMeanSubMulMeanAddSqrtDivMulCastMulAdd_0xb3de87d47c901714a491937357094456               
+      0.0        3,836,995      1,050    3,654.3    3,584.0     3,232     6,656        324.2  __myl_ReshReplGathAdd_0x6a2f54c8158d16ecade16070766b0c80                                            
+      0.0        3,692,330      3,150    1,172.2    1,152.0     1,055     2,464        136.6  void at_cuda_detail::cub::DeviceCompactInitKernel<at_cuda_detail::cub::ScanTileState<int, (bool)1>,…
+      0.0        3,329,183      1,050    3,170.7    3,072.0     2,848     6,848        386.3  __myl_ReshAddCastMeanSubMulMeanAddSqrtDivMulCastMulAddReshAdd_0x8302fb210a7520921d26b016bd2edcc3    
+      0.0        3,272,629      1,050    3,116.8    3,040.0     2,751     6,720        364.9  void at::native::<unnamed>::CatArrayBatchedCopy_contig<at::native::<unnamed>::OpaqueType<(unsigned …
+      0.0        2,943,632      1,050    2,803.5    2,752.0     2,208     5,632        359.9  __myl_CastReshCastReplAddReshGathSigm_0x92d9da2d1e1d54ab4066366dd8a87133                            
+      0.0        2,866,148      1,050    2,729.7    2,656.0     2,368     6,400        365.9  void at::native::vectorized_elementwise_kernel<(int)2, at::native::BUnaryFunctor<long, long, long, …
+      0.0        2,627,177      1,050    2,502.1    2,432.0     2,272     5,055        265.5  void at::native::<unnamed>::CatArrayBatchedCopy_alignedK_contig<at::native::<unnamed>::OpaqueType<(…
+      0.0        2,522,507      1,050    2,402.4    2,336.0     2,175     5,344        304.5  void at::native::vectorized_elementwise_kernel<(int)2, at::native::BUnaryFunctor<long, long, long, …
+      0.0        2,416,318      2,100    1,150.6    1,120.0       992     2,464        135.4  void at_cuda_detail::cub::DeviceScanByKeyInitKernel<at_cuda_detail::cub::ReduceByKeyScanTileState<u…
+      0.0        2,173,152      1,050    2,069.7    2,016.0     1,855     4,320        240.0  void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::n…
+      0.0        2,139,579      1,050    2,037.7    2,016.0     1,759     4,288        251.1  __myl_ReshReshReshReshReshMaxMinMaxMinSubMaxMinDivLogAddSigmReshConcGathCast_0x1e8e7fd7a353254ab8c4…
+      0.0        2,125,030      1,050    2,023.8    1,984.0     1,824     4,895        223.2  void at::native::vectorized_elementwise_kernel<(int)4, at::native::sigmoid_kernel_cuda(at::TensorIt…
+      0.0        2,100,253      1,050    2,000.2    2,016.0     1,632     4,223        254.8  __myl_ReshSlicSlicReshMulReshMulMulAddMulAddSlicReshTranSlicReshTranSlicReshTran_0x65b188ff066e7b31…
+      0.0        2,079,023      1,050    1,980.0    1,824.0     1,600     3,552        342.8  __myl_ReshReshReshReshReshConcGathCast_0x3707079d0f1d37632c9d89d8b0bdadbc                           
+      0.0        1,991,721      1,050    1,896.9    1,856.0     1,695     4,096        229.2  void at::native::vectorized_gather_kernel<(int)16, long>(char *, char *, T2 *, int, long, long, lon…
+      0.0        1,675,184      1,050    1,595.4    1,567.0     1,439     3,360        187.9  void at::native::mbtopk::computeBlockwiseKthCounts<unsigned int>(T1 *, short *, unsigned int, unsig…
+      0.0        1,619,754      1,050    1,542.6    1,504.0     1,376     3,168        168.5  __myl_Cast_0x3171039f84ce4761b53cf8ff91972208                                                       
+      0.0        1,230,673      1,050    1,172.1    1,152.0     1,055     2,432        136.3  void at::native::mbtopk::fill<unsigned int, unsigned int>(T1 *, T1, T2)                             
+      0.0          166,621         46    3,622.2    3,535.5     3,392     8,287        705.5  void cask_trt::computeOffsetsKernel<(bool)0, (bool)0>(cask_trt::ComputeOffsetsParams)               
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+
+ Time (%)  Total Time (ns)  Count  Avg (ns)   Med (ns)  Min (ns)   Max (ns)   StdDev (ns)            Operation           
+ --------  ---------------  -----  ---------  --------  --------  ----------  -----------  ------------------------------
+     97.6    1,019,248,871  4,202  242,562.8  10,176.0       352  31,452,124    644,493.6  [CUDA memcpy Host-to-Device]  
+      1.5       15,182,444  5,255    2,889.1   1,632.0       832      10,880      2,781.9  [CUDA memcpy Device-to-Host]  
+      1.0        9,997,161  9,552    1,046.6   1,120.0       352     343,349      3,614.5  [CUDA memset]                 
+      0.0          287,862     95    3,030.1   2,912.0     2,784      10,144        749.1  [CUDA memcpy Device-to-Device]
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/cuda_gpu_mem_size_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Size) (cuda_gpu_mem_size_sum):
+
+ Total (MB)  Count  Avg (MB)  Med (MB)  Min (MB)  Max (MB)  StdDev (MB)            Operation           
+ ----------  -----  --------  --------  --------  --------  -----------  ------------------------------
+  5,420.390  4,202     1.290     0.096     0.000   134.339        2.960  [CUDA memcpy Host-to-Device]  
+    105.853  5,255     0.020     0.000     0.000     0.096        0.038  [CUDA memcpy Device-to-Host]  
+    104.452  9,552     0.011     0.000     0.000    79.955        0.842  [CUDA memset]                 
+      1.443     95     0.015     0.008     0.001     0.615        0.063  [CUDA memcpy Device-to-Device]
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/openmp_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain OpenMP event data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/opengl_khr_range_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain KHR Extension (KHR_DEBUG) data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/opengl_khr_gpu_range_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain GPU KHR Extension (KHR_DEBUG) data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/vulkan_marker_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain Vulkan Debug Extension (Vulkan Debug Util) data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/vulkan_gpu_marker_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain GPU Vulkan Debug Extension (GPU Vulkan Debug markers) data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/dx11_pix_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain DX11 CPU debug markers.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/dx12_gpu_marker_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain DX12 GPU debug markers.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/dx12_pix_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain DX12 CPU debug markers.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/wddm_queue_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain WDDM context data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/um_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/um_total_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/um_cpu_page_faults_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/openacc_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain OpenACC event data.
+
+Processing [outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite] with [/opt/nvidia/nsight-systems/2026.1.3/target-linux-x64/reports/syscall_sum.py]... 
+SKIPPED: outputs/P6_ORT_TRT_FP16_NSYS/rtdetr_ort_trt_r101_fp16/nvidia_profiles/nsys_ort_trt_r101_fp16.sqlite does not contain syscall data.

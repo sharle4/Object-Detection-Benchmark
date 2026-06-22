@@ -1,0 +1,6 @@
+model,short_name,rank,kernel_name,self_cuda_time_ms,cpu_time_ms,calls,cuda_mem_mb
+"RT-DETR (HF, R18)",rtdetr_hf_r18,1,aten::cudnn_convolution,85.09156600000085,39.183705000000074,690,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,2,_5x_cudnn_volta_scudnn_winograd_128x128_ldg1_ldg4_relu_tile148t_nt_v1,51.491463999999965,0.0,270,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,3,aten::addmm,24.44641800000018,28.614802000000672,560,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,4,volta_sgemm_128x64_tn,16.516791999999928,0.0,180,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,5,volta_sgemm_128x64_nn,12.878539000000812,0.0,270,0.0
