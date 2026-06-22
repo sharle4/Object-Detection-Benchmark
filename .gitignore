@@ -1,0 +1,8 @@
+.claude/
+__pycache__/
+*.pyc
+CLAUDE.md
+results/distill/*.json
+results/distill/*.csv
+results/distill/baseline_log.txt
+docs/superpowers
