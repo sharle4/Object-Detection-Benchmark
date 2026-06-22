@@ -1,0 +1,5 @@
+model,short_name,operation,cuda_time_ms,cpu_time_ms,calls,percent_of_backbone_ops_cuda
+"RT-DETR (HF, R50)",rtdetr_hf_r50,Conv2d,126.22618400000033,0.0,550,82.43543488396735
+"RT-DETR (HF, R50)",rtdetr_hf_r50,ReLU,26.8950850000007,0.0,510,17.56456511603265
+"RT-DETR (HF, R50)",rtdetr_hf_r50,Conv2d,0.0,85.96450199999958,550,0.0
+"RT-DETR (HF, R50)",rtdetr_hf_r50,ReLU,0.0,45.061792000000395,510,0.0

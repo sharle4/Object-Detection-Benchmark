@@ -1,0 +1,10 @@
+model,short_name,submodule,cuda_time_ms,cpu_time_ms,calls,percent_of_labeled_cuda
+"RT-DETR (HF, R18)",rtdetr_hf_r18,Decoder,240.91204400000007,0.0,10,36.23917222328008
+"RT-DETR (HF, R18)",rtdetr_hf_r18,Encoder,226.09233799999993,0.0,10,34.009919301278465
+"RT-DETR (HF, R18)",rtdetr_hf_r18,Backbone,173.82654099999976,0.0,10,26.147841559453315
+"RT-DETR (HF, R18)",rtdetr_hf_r18,PostProcess,23.95259500000006,0.0,10,3.603066915988141
+"RT-DETR (HF, R18)",rtdetr_hf_r18,Decoder,0.0,243.85340900000017,10,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,Encoder,0.0,229.96988300000015,10,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,Backbone,0.0,176.91560299999995,10,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,PostProcess,0.0,25.827446000000172,10,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,Head,0.0,0.0,0,0.0

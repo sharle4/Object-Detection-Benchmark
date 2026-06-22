@@ -1,0 +1,17 @@
+model: conditional_detr_r50
+checkpoint: microsoft/conditional-detr-resnet-50
+dataset: COCO val2017
+dataset_subset: 2000 images, seed=42 reproducible subset
+gpu: NVIDIA Tesla T4
+batch_size: 1
+precision: FP32
+warmup_iters: 50
+timed_iters: 1000
+latency_measure: cuda.Event(enable_timing=True) around model.forward, under torch.inference_mode
+post_processing_included: false
+params_M: 43.42
+profiler_iters: 30
+notes: |
+  Latencies measured with raw cuda events (no profiler overhead).
+  Submodule / backbone-op / system breakdown computed from a separate
+  30-iter torch.profiler pass with record_shapes + with_flops.

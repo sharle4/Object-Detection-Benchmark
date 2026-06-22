@@ -1,0 +1,12 @@
+ultralytics>=8.3
+torch>=2.3
+tensorrt-cu12>=10,<11   # CUDA-12 build (Colab is CUDA 12). Default 'tensorrt' now pulls a CUDA-13 build -> libcublas.so.13 load failure at engine build
+cuda-python>=12.0
+onnx>=1.16
+onnxsim>=0.4.36
+onnx-graphsurgeon>=0.5
+polygraphy>=0.49
+pycocotools>=2.0.7
+opencv-python-headless
+numpy
+pynvml

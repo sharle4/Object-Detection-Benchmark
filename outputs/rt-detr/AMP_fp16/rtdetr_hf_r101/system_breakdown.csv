@@ -1,0 +1,5 @@
+model,short_name,component,time_ms,percent_of_estimated_total,source
+"RT-DETR (HF, R101)",rtdetr_hf_r101,gpu_compute,363.608630999998,9.414728492645619,torch.profiler kernels.csv; improve with Nsight Compute ncu_summary.txt
+"RT-DETR (HF, R101)",rtdetr_hf_r101,memory_transfer,160.10054100000045,4.145399741736853,torch.profiler copy/memcpy events; improve with Nsight Systems nsys_stats.txt
+"RT-DETR (HF, R101)",rtdetr_hf_r101,kernel_launch_overhead,0.0,0.0,requires Nsight Systems for precise value
+"RT-DETR (HF, R101)",rtdetr_hf_r101,cpu_python,3338.4163399999857,86.43987176561753,torch.profiler CPU total minus labeled CUDA approximation; improve with py-spy

@@ -1,0 +1,19 @@
+{
+    "model_name": "mask_rcnn_r50_compile",
+    "hardware": "T4",
+    "metrics": {
+        "mAP": 0.13364572519698936,
+        "latency_ms": {
+            "p50": 69.27653121948242,
+            "p90": 136.72906036376955,
+            "p99": 182.21100326538084
+        }
+    },
+    "macro_profiling_ms": {
+        "backbone": 0.0,
+        "fpn": 0.0,
+        "rpn": 0.0,
+        "roi_head": 0.0,
+        "post_process": 0.0
+    }
+}

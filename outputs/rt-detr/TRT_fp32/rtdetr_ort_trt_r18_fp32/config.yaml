@@ -1,0 +1,67 @@
+protocol:
+  dataset: COCO val2017
+  subset_size: 2000
+  subset_seed: 42
+  batch_size: 1
+  warmup_iters: 50
+  timed_iters: 1000
+  latency_timer: torch.cuda.Event
+  gpu_required: NVIDIA Tesla T4
+  postprocessing_included: true
+  nms_included_or_marked: true
+  precision: fp32
+  runtime: ort_trt
+  dry_run: false
+  torch_compile: false
+  compile_mode: reduce-overhead
+  ort_trt:
+    onnx_dir: ./onnx_models
+    cache_dir: ./outputs_ort_trt/cache
+    opset: 18
+    image_size: 640
+    auto_export: true
+model:
+  name: RT-DETR ORT+TensorRT (R18, FP32)
+  short_name: rtdetr_ort_trt_r18_fp32
+  family: RT-DETR-ORT-TRT
+  paradigm: transformer-deployment
+  checkpoint: PekingU/rtdetr_r18vd
+  has_nms: false
+  postprocess_included: true
+  submodule_labels:
+  - Forward
+  - PostProcess
+  missing_optional_hook_labels:
+  - Backbone
+  - Encoder
+  - Decoder
+  - Head
+  runtime: ort_trt
+  onnx_path: onnx_models/rtdetr_r18.onnx
+  ort_cache_dir: outputs_ort_trt/cache/r18/fp32
+  ort_providers:
+  - TensorrtExecutionProvider
+  - CUDAExecutionProvider
+  - CPUExecutionProvider
+  ort_trt_options:
+    device_id: 0
+    trt_fp16_enable: false
+    trt_engine_cache_enable: true
+    trt_engine_cache_path: outputs_ort_trt/cache/r18/fp32/engines
+    trt_timing_cache_enable: true
+    trt_timing_cache_path: outputs_ort_trt/cache/r18/fp32/timing
+    trt_max_workspace_size: 4294967296
+    trt_builder_optimization_level: 3
+    trt_dump_subgraphs: false
+environment:
+  python: 3.12.13
+  platform: Linux-6.6.122+-x86_64-with-glibc2.35
+  torch: 2.11.0+cu128
+  cuda_runtime: '12.8'
+  gpu: Tesla T4
+  gpu_mem_gb: 14.56317138671875
+paths:
+  coco_images_dir: /content/coco/val2017
+  coco_root: null
+  ann_file: /content/coco/annotations/instances_val2017.json
+  subset_ids_file: null

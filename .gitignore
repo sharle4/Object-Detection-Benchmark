@@ -3,3 +3,22 @@ __pycache__/
 docs/superpowers
 *.pyc
 CLAUDE.md
+
+# from origin/main
+outputs/two_stages_cnn/*/*/tensorboard
+results/distill/*.json
+results/distill/*.csv
+results/distill/baseline_log.txt
+
+# Python
+*.py[cod]
+.ipynb_checkpoints/
+
+# Pipeline artifacts (regenerated at runtime — never commit)
+artifacts/
+*.engine
+*.onnx
+*.pt
+*.cache
+coco/
+*.zip
