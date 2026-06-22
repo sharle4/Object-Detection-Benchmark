@@ -247,7 +247,7 @@ def _compute_trt_deploy_factors() -> Path:
     baseline_csv = STAGE_OPS_DIR / "baseline_ops.csv"
     if not baseline_csv.exists():
         print(f"WARNING: {baseline_csv} not found — run "
-              f"`python -m optim.yolo.damo_yolo_m.optimize` first to write the "
+              f"`python -m optim.yolox_v7_damo.damo_yolo_m.optimize` first to write the "
               f"baseline op breakdown; the factor table will have no baseline rows.")
 
     work = STAGE_DIR / "_trt_deploy_factors_work"

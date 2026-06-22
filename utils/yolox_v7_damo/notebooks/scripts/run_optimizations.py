@@ -55,14 +55,14 @@ def _run(step: str, cmd: list[str]) -> int:
 
 
 def main() -> int:
-    rc1 = _run("STEP 1 — optim.yolo.run_all_optimizations (all 6 models)",
-               [sys.executable, "-m", "optim.yolo.run_all_optimizations"])
+    rc1 = _run("STEP 1 — optim.yolox_v7_damo.run_all_optimizations (all 6 models)",
+               [sys.executable, "-m", "optim.yolox_v7_damo.run_all_optimizations"])
     if rc1 != 0:
         print(f"WARNING: run_all_optimizations exited {rc1}; continuing to the "
               f"DAMO deploy export anyway.")
 
-    rc2 = _run("STEP 2 — optim.yolo.damo_yolo_m.trt_deploy_export (DAMO deploy-mode TRT)",
-               [sys.executable, "-m", "optim.yolo.damo_yolo_m.trt_deploy_export"])
+    rc2 = _run("STEP 2 — optim.yolox_v7_damo.damo_yolo_m.trt_deploy_export (DAMO deploy-mode TRT)",
+               [sys.executable, "-m", "optim.yolox_v7_damo.damo_yolo_m.trt_deploy_export"])
     if rc2 != 0:
         print(f"WARNING: trt_deploy_export exited {rc2} (DAMO deploy export may have "
               f"genuinely failed — see traceback above).")

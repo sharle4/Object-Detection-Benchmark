@@ -67,7 +67,7 @@ CSV_COLUMNS = [
 
 def _run_one(model: str, log_file) -> bool:
     """Launch one model's optimize.py as a subprocess; return success."""
-    cmd = [sys.executable, "-m", f"optim.yolo.{model}.optimize"]
+    cmd = [sys.executable, "-m", f"optim.yolox_v7_damo.{model}.optimize"]
     header = f"\n===== {datetime.now().isoformat(timespec='seconds')}  {' '.join(cmd)} =====\n"
     print(header.strip())
     log_file.write(header)

@@ -4,7 +4,7 @@ These prove the join / labeling / table-building logic in stage_profiler.py is c
 WITHOUT inventing any model number: every input is a hand-written synthetic stage_ops
 CSV, every assertion checks the deterministic transform. Run from the repo root:
 
-    python optim/yolo/tests/test_op_tables.py
+    python optim/yolox_v7_damo/tests/test_op_tables.py
 
 Covers: FIX A (opaque-stage sentinel), FIX B (Conv_total headline joins TRT), FIX C
 (BatchNorm fused_into_conv vs opaque precedence), FIX D (no silent blanks), the
