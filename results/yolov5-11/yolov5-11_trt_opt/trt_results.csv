@@ -1,0 +1,12 @@
+model,variant,p50_ms,mean_ms,p99_ms,std_ms,fps,pipelined_ms_per_img,gpu_util_pct,gpu_mem_mb,engine_load_s,mAP_subset2000,cuda_graph,warmup,timed,batch,gpu,note
+yolov5s,trt_fp16,7.318,7.332,7.56,0.093,136.7,7.4,100.0,902.0,0.02,,False,50,1000,1,Tesla T4,
+yolov5s,trt_fp16_graph,7.381,7.384,7.61,0.094,135.5,7.322,100.0,902.0,0.022,0.4381,True,50,1000,1,Tesla T4,
+yolov6s,trt_fp16,5.586,5.601,5.78,0.059,179.0,5.653,100.0,938.0,0.04,,False,50,1000,1,Tesla T4,"random-init YAML: latency only, mAP NA"
+yolov6s,trt_fp16_graph,5.744,5.736,5.9,0.071,174.1,5.734,100.0,938.0,0.041,,True,50,1000,1,Tesla T4,"random-init YAML: latency only, mAP NA"
+yolov8s,trt_fp16,7.531,7.539,7.73,0.057,132.8,7.543,100.0,910.0,0.027,,False,50,1000,1,Tesla T4,
+yolov8s,trt_fp16_graph,7.552,7.56,7.68,0.049,132.4,7.555,100.0,910.0,0.024,0.46,True,50,1000,1,Tesla T4,
+yolov9s,trt_fp16,8.692,8.691,8.91,0.096,115.0,8.801,100.0,912.0,0.064,,False,50,1000,1,Tesla T4,
+yolov9s,trt_fp16_graph,8.87,8.898,9.3,0.128,112.7,8.767,100.0,912.0,0.053,0.4763,True,50,1000,1,Tesla T4,
+yolov10s,error,,,,,,,,,,,,,,,,AssertionError: Conv-BN fold not lossless: max err 154.17430114746094
+yolov11s,trt_fp16,7.552,7.57,7.79,0.107,132.4,7.645,100.0,915.0,0.052,,False,50,1000,1,Tesla T4,
+yolov11s,trt_fp16_graph,7.67,7.683,7.85,0.067,130.4,7.589,100.0,915.0,0.057,0.4773,True,50,1000,1,Tesla T4,
