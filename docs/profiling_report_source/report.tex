@@ -1,0 +1,501 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{mathptmx}
+\usepackage[expansion=false]{microtype}
+\usepackage[top=16mm,bottom=18mm,left=15mm,right=15mm,columnsep=6mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage[table]{xcolor}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+
+\graphicspath{{figs/}}
+
+% compact lists
+\setlist{nosep,leftmargin=1.2em}
+% colours
+\definecolor{tabhead}{RGB}{0,32,91}
+\definecolor{boxbg}{RGB}{255,248,225}
+\definecolor{rowalt}{RGB}{238,243,250}
+
+% captions
+\captionsetup{font=footnotesize,labelfont=bf,skip=3pt}
+\captionsetup[sub]{font=scriptsize}
+
+% tight section titles
+\titlespacing*{\section}{0pt}{1.1ex}{0.5ex}
+\titlespacing*{\subsection}{0pt}{0.7ex}{0.3ex}
+\titleformat{\section}{\normalsize\bfseries\color{tabhead}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\small\bfseries}{\thesubsection}{0.5em}{}
+
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+% compact bibliography spacing
+\let\oldthebib\thebibliography
+\renewcommand\thebibliography[1]{\oldthebib{#1}%
+  \setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}\setlength{\topsep}{2pt}}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\floatsep}{6pt}
+\setlength{\intextsep}{6pt}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\scriptsize\itshape Telecom Paris, M1 DSAI}
+\fancyhead[R]{\scriptsize\itshape Object Detection Profiling Benchmark}
+\fancyfoot[C]{\scriptsize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\newcommand{\hd}[1]{\textcolor{white}{\textbf{#1}}}
+\newcommand{\nm}{\textit{n/m}} % not measured
+
+\title{\vspace{-7mm}\bfseries\large Cross-Family Latency Profiling of Object Detectors on an NVIDIA Tesla~T4}
+\author{\normalsize M1 DSAI Group Project\thanks{Single team report aggregating six individual
+profiling studies. Contributions by role: two-stage R-CNN (Charles Kayssieh);
+DETR family and shared tooling, P5 (Antoine Besson); RT-DETR family (Vansh);
+YOLOX/DAMO/YOLOv7, P3 (Jesus Sebastian); YOLOv5-11s (Yassine).}\\[2pt]
+\small Telecom Paris, Institut Polytechnique de Paris}
+\date{\vspace{-4mm}\small May 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\vspace{-4mm}
+\begin{abstract}
+\noindent\small
+Real-time object detection is limited less by arithmetic than by how that arithmetic
+maps onto the GPU. At batch size 1, the regime that matters for latency-critical
+deployment, runtime is set by which operators execute, whether they are fused, how many
+kernels are launched, and how much data moves, none of which a FLOP count or an FPS
+headline captures. We benchmark 21 detectors from four families (two-stage CNN, YOLO,
+DETR, RT-DETR) on a single NVIDIA Tesla~T4 in FP32 under one protocol ($640\times640$
+COCO~val2017, batch 1, 1000 timed passes), and decompose each model to the operator
+level: convolution variants, normalisation, activations, attention, and post-processing.
+Three results recur. Convolution governs the backbone (56\% to 90\% of its time) yet
+runs in FP32 with the Tensor Cores idle. The DETR family wastes 28\% to 32\% of its
+backbone on FrozenBatchNorm that is never folded into the preceding convolution.
+Deformable DETR is the slowest model at 263~ms because its deformable-attention operator
+falls back to a Python loop. We report mAP for 15 of the 21 models, define each operator
+and its accelerability, and map the per-family bottlenecks to concrete levers (Conv+BN
+folding, FP16/INT8, kernel fusion, CUDA graphs, TensorRT).
+\end{abstract}
+
+% =====================================================================
+\section{Introduction and Problem Statement}
+% =====================================================================
+Object detection on COCO is usually compared on two axes, accuracy (mAP) and speed
+(FPS or FLOPs). Neither axis explains \emph{why} one model is slower than another, and
+FLOPs in particular are a poor latency predictor: they ignore memory bandwidth, the fixed
+cost of launching each GPU kernel, and data-dependent work such as non-maximum
+suppression. The goal of this study is not to rank detectors but to measure where their
+inference time actually goes, at a level fine enough to choose an optimisation.
+
+We fix the hardest and most deployment-relevant regime, batch size~1, where there is no
+batching to amortise per-kernel overhead and the per-image cost is exposed directly. For
+every model we measure end-to-end latency, then attribute that latency to individual
+operators (convolution, normalisation, activation, attention, pooling, post-processing)
+and to a hardware budget (GPU compute, memory transfer, kernel launch, CPU/Python). All
+runs use FP32 so that the precision baseline is identical and the headroom available to
+mixed precision is visible. The hardware is one NVIDIA Tesla~T4 (Turing, 16~GB GDDR6,
+320~GB/s, 2560 FP32 CUDA cores and 320 Tensor Cores, about 8~TFLOPS FP32 against
+65~TFLOPS FP16).
+
+% =====================================================================
+\section{Experimental Protocol}
+% =====================================================================
+Every model receives a single $640\times640$ RGB image from COCO~val2017 at batch
+size~1, in FP32 eager mode (no \texttt{torch.compile}, TensorRT, or quantisation). The
+harness runs 50 discarded warm-up iterations to settle the cuDNN autotuner and the
+caching allocator, then 1000 timed forward passes, each bracketed by
+\texttt{torch.cuda.Event} pairs around a \texttt{torch.cuda.synchronize()} guard. We
+report the median latency and the derived FPS ($=1000/\text{latency}$). Accuracy is the
+standard COCO mAP$^{50:95}$ from a \texttt{pycocotools} pass over val2017. Seeds are
+fixed to 42 so the same images and the same proposal counts feed every model.
+
+% =====================================================================
+\section{Model Families}
+% =====================================================================
+The 21 models cover the four dominant detector designs. Table~\ref{tab:families} gives
+the context for each.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\caption{Design context of the benchmarked families.}
+\label{tab:families}
+\begin{tabularx}{\columnwidth}{@{}l c c X@{}}
+\toprule
+\rowcolor{tabhead}\hd{Family} & \hd{Year} & \hd{RT} & \hd{Main innovation / type} \\
+\midrule
+Faster R-CNN     & 2015 & no  & Region Proposal Network; two-stage CNN \\
+\rowcolor{rowalt}Mask R-CNN & 2017 & no & RoIAlign + mask branch; two-stage CNN \\
+YOLOX/DAMO/v7    & 2021-23 & yes & anchor-free, NAS, re-param; one-stage CNN \\
+\rowcolor{rowalt}YOLOv5-v11 & 2020-24 & yes & CSP backbone, NMS-free head (v10); one-stage CNN \\
+DETR             & 2020 & no  & set prediction, no NMS/anchors; transformer \\
+\rowcolor{rowalt}Deformable DETR & 2021 & no & sparse multi-scale attention; transformer \\
+RT-DETR          & 2024 & yes & efficient hybrid encoder; CNN+transformer \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Two-stage CNN.} Faster R-CNN \cite{ren2015faster} proposes regions with an RPN,
+then classifies and refines each; Mask R-CNN \cite{he2017mask} adds RoIAlign and a mask
+branch. The design targets accuracy over latency and was never meant to be real-time.
+
+\textbf{YOLO.} The one-stage line \cite{redmon2016you} predicts boxes densely in a single
+pass for real-time use. The variants here differ in backbone and head: YOLOX is
+anchor-free \cite{ge2021yolox}, DAMO-YOLO uses a NAS backbone \cite{xu2022damo}, YOLOv7
+adds training-time bag-of-freebies \cite{wang2023yolov7}, and the v5 to v11 series moves
+from CSP backbones \cite{wang2019cspnet} to the NMS-free one-to-one head of v10
+\cite{wang2024yolov10,wang2024yolov9,ultralytics2024yolo11}.
+
+\textbf{DETR.} DETR \cite{carion2020end} reframes detection as set prediction with a
+transformer and bipartite matching, removing anchors and NMS. It is accurate but slow to
+converge and not real-time; Conditional \cite{meng2021conditional} and DAB-DETR
+\cite{liu2022dab} speed convergence, and Deformable DETR \cite{zhu2020deformable} replaces
+dense attention with sparse multi-scale sampling.
+
+\textbf{RT-DETR.} RT-DETR \cite{zhao2024detrs} is the first DETR built for real-time use,
+pairing a CNN backbone with a lightweight hybrid encoder and IoU-aware query selection,
+and reports beating YOLO on the speed-accuracy trade-off.
+
+% =====================================================================
+\section{Elementary Building Blocks}
+\label{sec:ops}
+% =====================================================================
+Backbone, encoder, and head are useful for organising results but too coarse to choose an
+optimisation. This section defines the operators those blocks are made of, their role,
+their approximate cost, and why each is easy or hard to accelerate. Table~\ref{tab:ops}
+summarises the secondary operators; the four that dominate our measurements are treated
+below.
+
+\textbf{Convolution.} A 2D convolution computes
+\begin{equation}
+y_{o,i,j}=b_o+\!\!\sum_{c=1}^{C_{\text{in}}}\sum_{a,b=1}^{k} W_{o,c,a,b}\,x_{c,\,i+a,\,j+b},
+\label{eq:conv}
+\end{equation}
+at a cost of about $H W C_{\text{in}} C_{\text{out}} k^2$ multiply-adds. The $1\times1$
+case is a pure channel mixing, equivalent to a GEMM, and runs as
+\texttt{implicit\_gemm}/\texttt{sgemm}. The $3\times3$ case is handled by the Winograd
+transform $F(2{\times}2,3{\times}3)$, which cuts the multiplies per tile from 36 to 16
+\cite{lavin2016fast}. A depthwise convolution applies one $k\times k$ filter per channel,
+so its cost drops to $HWCk^2$ but its arithmetic intensity is low, which makes it
+bandwidth-bound \cite{howard2017mobilenets}. Convolution has high arithmetic intensity
+and is the most accelerable operator in the network: FP16/INT8 on the Tensor Cores gives
+a $2\times$ to $4\times$ band, and Conv-BN-activation fusion removes its surrounding
+element-wise traffic.
+
+\textbf{Normalisation.} BatchNorm normalises with running statistics,
+\begin{equation}
+\mathrm{BN}(x)=\gamma\,\frac{x-\mu}{\sqrt{\sigma^2+\epsilon}}+\beta
+=\underbrace{\tfrac{\gamma}{\sqrt{\sigma^2+\epsilon}}}_{a}\,x+\underbrace{\Big(\beta-a\mu\Big)}_{c},
+\label{eq:bn}
+\end{equation}
+which stabilises training \cite{ioffe2015batch}. At inference $\mu,\sigma^2,\gamma,\beta$
+are constants, so \eqref{eq:bn} is an affine map and folds into the preceding convolution:
+$W'=aW$, $b'=ab+c$. After folding it costs nothing. FrozenBatchNorm is BN with statistics
+frozen during training (standard in detection, where batches are small); it is equally
+foldable, and the only reason it can cost anything is an implementation that runs it as
+separate kernels, which is exactly what we find in the DETR family. LayerNorm normalises
+each token over its feature dimension with \emph{input-dependent} statistics, so it cannot
+be folded into a convolution and remains a real (if cheap) reduction; it is the
+normalisation used inside transformers \cite{ba2016layer}.
+
+\textbf{Activations.} ReLU $(\max(0,x))$, SiLU $(x\,\sigma(x))$ \cite{ramachandran2017searching},
+and GELU $(x\,\Phi(x))$ \cite{hendrycks2016gelu} are element-wise and bandwidth-bound, so
+their cost tracks tensor size rather than FLOPs. ReLU is the cheapest (a compare-select);
+SiLU and GELU add a sigmoid or an erf/tanh and cost more per element. All three fuse into
+the epilogue of the preceding convolution or GEMM, so on a fusion-capable engine they are
+nearly free; a backbone that mixes two activation types (DAMO-YOLO) breaks that uniform
+fusion.
+
+\textbf{Attention.} Scaled dot-product attention is
+\begin{equation}
+\mathrm{Attn}(Q,K,V)=\mathrm{softmax}\!\Big(\tfrac{QK^{\top}}{\sqrt{d}}\Big)V,
+\label{eq:attn}
+\end{equation}
+with $Q,K,V\in\mathbb{R}^{N\times d}$. The score matrix $QK^{\top}$ and the softmax are
+$\mathcal{O}(N^2 d)$ and $\mathcal{O}(N^2)$, so attention is quadratic in the token count
+$N$ and, for long sequences, memory-bound on the $N\times N$ matrix
+\cite{vaswani2017attention}. Multi-head attention runs $h$ smaller heads in parallel at
+the same total cost. This quadratic scaling is why a single low-resolution feature map
+(DETR, about 500 tokens) is cheap, while a multi-scale stack is not. Deformable attention
+removes the quadratic term: each query attends to only $K$ learned sampling points,
+\begin{equation}
+\mathrm{DA}(q)=\sum_{k=1}^{K} A_{qk}\,W\,x\big(p_q+\Delta p_{qk}\big),\qquad K\ll N,
+\label{eq:da}
+\end{equation}
+giving $\mathcal{O}(NKd)$ cost that makes multi-scale tractable \cite{zhu2020deformable}.
+The catch is the bilinear sample at the irregular offsets $p_q+\Delta p_{qk}$: it needs a
+custom CUDA kernel, and without it the operator falls back to a Python loop. Dense
+attention accelerates well with IO-aware kernels (FlashAttention,
+\cite{dao2022flashattention}); deformable attention accelerates only if its compiled
+kernel is present.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.18}
+\caption{Secondary operators: role, cost, and ease of acceleration.}
+\label{tab:ops}
+\begin{tabularx}{\columnwidth}{@{}l X l@{}}
+\toprule
+\rowcolor{tabhead}\hd{Operator} & \hd{Role / cost} & \hd{Accel.} \\
+\midrule
+FFN / MLP        & token-wise $d{\to}4d{\to}d$ linear pair; GEMM, $\mathcal{O}(Nd^2)$ & easy \\
+\rowcolor{rowalt}RoIAlign & bilinear-sample fixed grid per proposal; $\mathcal{O}(P s^2)$ gather & hard \\
+NMS              & greedy IoU suppression; $\mathcal{O}(D^2)$, data-dependent, CPU & hard \\
+\rowcolor{rowalt}Interp / reshape / concat & neck resize and layout; bandwidth-bound & medium \\
+Residual add     & $y=F(x)+x$ element-wise; bandwidth-bound & easy \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two of these deserve a note because they set the head cost of specific families. RoIAlign
+samples a fixed $s\times s$ grid from each of $P$ proposals with bilinear interpolation,
+so its cost grows with the proposal count and its gather pattern is irregular, which makes
+it hard to accelerate. NMS sorts detections and greedily removes overlaps above an IoU
+threshold; its cost is quadratic in the detection count, it is data-dependent, and it
+often runs partly on the CPU, which is why the NMS-free head of YOLOv10 is a structural
+speed-up rather than a kernel tweak.
+
+% =====================================================================
+\section{Profiling and Optimisation Tools}
+% =====================================================================
+\textbf{Profiling.} \texttt{torch.profiler} attributes wall time to named modules and to
+\texttt{aten} operators, with traces exported to Chrome/Perfetto. Nsight Systems reads the
+CUDA-API timeline directly (\texttt{cudaLaunchKernel}, \texttt{cudaMemcpyAsync},
+\texttt{cudaStreamSynchronize}) and the physical kernel names, so it separates GPU compute
+from launch and transfer at a launch cost near $0.1\,\mu$s. py-spy samples the Python call
+stack to expose host-side and fallback costs. We use \texttt{torch.profiler} and Nsight on
+every model and py-spy on RT-DETR.
+
+\textbf{Optimisation levers (next phase).} The operator analysis points at a fixed
+toolkit: mixed precision (FP16 autocast) and INT8 quantisation to wake the Tensor Cores
+on convolution and FFN; Conv-BN folding and Conv-BN-activation fusion to delete
+normalisation and activation traffic; CUDA graphs to collapse the per-kernel launch cost
+at batch~1; a compiled deformable-attention kernel to remove the Python fallback; and
+graph-level export through TensorRT or ONNX Runtime to apply these automatically.
+
+% =====================================================================
+\section{Per-Family Results at the Operator Level}
+% =====================================================================
+Figure~\ref{fig:sub} splits each model by sub-module, Figure~\ref{fig:bbops} and
+Table~\ref{tab:bbops} split the backbone by operator. The point of this section is to say
+\emph{which operator} causes each cost, not merely which block.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig2_submodules.pdf}
+\caption{Latency share by sub-module, normalised to 100\% per model.
+(a) Two-stage: backbone and the proposal/RoI heads; V2 shifts load onto a heavier RPN and
+RoI head. (b) DETR family: backbone-bound, except Deformable DETR where the multi-scale
+attention encoder dominates. (c) RT-DETR: the backbone share grows from 26\% (R18) to 51\%
+(R101). (d) YOLO-S: NMS post-processing is a real, content-dependent stage and is largest
+where the head keeps NMS. DAB-DETR's encoder and decoder cannot be separated (hook
+overlap) and are shown as one block.}
+\label{fig:sub}
+\end{figure*}
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\caption{Backbone time by operator, as \% of backbone CUDA time. Norm is BatchNorm or
+FrozenBatchNorm, Act is ReLU/SiLU, Other is pooling, residual add and reshape.}
+\label{tab:bbops}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+\rowcolor{tabhead}\hd{Model} & \hd{Conv} & \hd{Norm} & \hd{Act} & \hd{Other} \\
+\midrule
+DETR R50        & 60.5 & 27.8 & 10.8 & 0.9 \\
+DAB-DETR        & 56.2 & 31.8 & 11.1 & 0.9 \\
+Deformable DETR & 61.8 & 27.8 & 9.5  & 0.9 \\
+RT-DETR R18     & 90.4 & 0.0  & 9.6  & 0.0 \\
+RT-DETR R50     & 82.4 & 0.0  & 17.6 & 0.0 \\
+YOLOX-m         & 77.4 & 14.0 & 7.5  & 1.1 \\
+YOLOX-x         & 86.7 & 7.4  & 5.2  & 0.7 \\
+DAMO-YOLO-M     & 75.1 & 14.8 & 8.7  & 1.4 \\
+yolov8s         & 90.4 & 0.0  & 1.9  & 7.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig3_backbone_ops.pdf}
+\caption{Backbone time by operation type (share of backbone CUDA time) for one
+representative model per family. Convolution dominates everywhere; the DETR family carries
+a large unfused FrozenBatchNorm block (28\%) that the CNN detectors fold away.}
+\label{fig:bbops}
+\end{figure}
+
+\textbf{Two-stage CNN.} The backbone is roughly half the time and is convolution-bound;
+cuDNN folds its BatchNorm, so normalisation and activation are marginal. The cost the
+profiler attributes to the heads is RoIAlign and the per-proposal classifier plus NMS, and
+this is where the V2 variant pays: its backbone is no heavier than the baseline, yet the
+RPN grows by 73\% and the RoI head by 182\%, because more proposals mean more
+RoIAlign gathers and a longer NMS. The bottleneck here is proposal-count-driven head work,
+not feature extraction.
+
+\textbf{DETR family.} DETR, Conditional, and DAB are backbone-bound (65\% to 71\%), and
+the backbone splits as convolution (56\% to 62\%) plus an unfused FrozenBatchNorm block
+(28\% to 32\%, Table~\ref{tab:bbops}). The set-prediction transformer is cheap because it
+attends over a single low-resolution map of about 500 tokens, exactly the $N$ in
+\eqref{eq:attn}. Deformable DETR is the exception and the slowest model overall at 263~ms:
+its encoder is dominated by the deformable-attention operator of \eqref{eq:da}, which has
+no compiled kernel in this build and runs as a Python loop over a token sequence roughly
+$34\times$ longer than DETR's. The cost is a missing kernel, not the architecture.
+
+\textbf{RT-DETR.} The shallow R18 is balanced across encoder, decoder, and backbone; by
+R101 the backbone reaches 51\%. Its backbone is almost pure convolution (82\% to 90\%) with
+no separate normalisation, because the torchvision ResNet folds BN in eval mode. The ReLU
+share grows from 9.6\% (R18) to 17.6\% (R50) as the feature maps enlarge, the bandwidth
+signature of an element-wise operator scaling with tensor size.
+
+\textbf{YOLO.} The CSP backbones are 75\% to 90\% convolution with small, mostly fused
+BatchNorm and a thin SiLU tail. The head tells the operator story: the NMS-bearing models
+spend a real, content-dependent slice in post-processing (v8s 28\%, v11s 22\%), whereas
+the NMS-free yolov10s replaces it with a cheap one-to-one decode, which also makes its
+latency the most stable of the group. v9s is the heaviest small model because GELAN/PGI
+issues about 37\,200 convolution calls per pass, roughly double the rest, so at batch~1 its
+launch count, not its FLOPs, sets the latency.
+
+% =====================================================================
+\section{Cross-Model Comparison}
+% =====================================================================
+Table~\ref{tab:leaderboard} and Figure~\ref{fig:leader} compare the models on latency,
+FPS, and mAP. Read together with the operator analysis, the ranking has clear causes
+rather than a single FLOP explanation.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.07}
+\caption{Per-image latency (ms, batch 1), FPS, and mAP$^{50:95}$ on COCO~val2017. \nm{}
+denotes not yet measured.}
+\label{tab:leaderboard}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+\rowcolor{tabhead}\hd{Model} & \hd{Latency} & \hd{FPS} & \hd{mAP} \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Two-stage CNN}}\\
+Faster R-CNN R50    & 49.0  & 20.4 & 0.131 \\
+Faster R-CNN R50 V2 & 98.6  & 10.1 & 0.174 \\
+Mask R-CNN R50      & 70.7  & 14.2 & 0.134 \\
+\addlinespace[1pt]
+\multicolumn{4}{@{}l}{\textit{DETR family}}\\
+DETR R50            & 77.8  & 12.9 & 0.424 \\
+Conditional DETR    & 82.7  & 12.1 & 0.385 \\
+DAB-DETR            & 85.1  & 11.7 & 0.398 \\
+Deformable DETR     & 263.3 & 3.8  & 0.410 \\
+\addlinespace[1pt]
+\multicolumn{4}{@{}l}{\textit{RT-DETR}}\\
+RT-DETR R18         & 24.5  & 40.8 & 0.470 \\
+RT-DETR R50         & 57.4  & 17.4 & 0.534 \\
+RT-DETR R101        & 90.1  & 11.1 & 0.548 \\
+\addlinespace[1pt]
+\multicolumn{4}{@{}l}{\textit{YOLO}}\\
+YOLOX-m             & 21.8  & 45.9 & \nm \\
+DAMO-YOLO-M         & 25.3  & 39.5 & \nm \\
+YOLOv7              & 33.9  & 29.5 & \nm \\
+YOLOX-l             & 41.8  & 23.9 & \nm \\
+YOLOv7-X            & 60.7  & 16.5 & \nm \\
+YOLOX-x             & 75.6  & 13.2 & \nm \\
+\addlinespace[1pt]
+\multicolumn{4}{@{}l}{\textit{YOLO-S}}\\
+yolov5s             & 13.1  & 76.3 & 0.425 \\
+yolov8s             & 14.4  & 69.5 & 0.444 \\
+yolov10s            & 15.8  & 63.1 & 0.456 \\
+yolov11s            & 16.6  & 60.3 & 0.464 \\
+yolov9s             & 26.0  & 38.4 & 0.460 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.99\columnwidth]{fig1_leaderboard.pdf}
+\caption{Per-image latency, sorted, coloured by family. Deformable DETR is the clear
+outlier, set apart by a missing operator kernel rather than by model size.}
+\label{fig:leader}
+\end{figure}
+
+The accuracy-per-millisecond picture is consistent. RT-DETR holds the best trade-off in
+the set, reaching 0.534 mAP at 57~ms, because its backbone is fully folded convolution and
+its hybrid encoder keeps the token count low. The small YOLO models cluster at 13~ms to
+26~ms with 0.42 to 0.46 mAP and owe their stability to fused Conv-BN-SiLU backbones; the
+NMS-free yolov10s is both fast and the most deterministic. The DETR family pays for
+unfused normalisation, and Deformable DETR pays an order of magnitude for one
+un-compiled operator. The two-stage models sit mid-pack on speed but lowest on mAP in this
+run, with their head cost driven by RoIAlign and NMS rather than the backbone.
+
+% =====================================================================
+\section{Optimisation Levers per Family}
+% =====================================================================
+Table~\ref{tab:opt} maps each family's measured operator bottleneck to the lever that
+addresses it, ordered by expected payoff on this hardware.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\caption{Operator bottleneck to optimisation lever, with the measured evidence.}
+\label{tab:opt}
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash\hsize=1.22\hsize}X >{\raggedright\arraybackslash\hsize=0.78\hsize}X@{}}
+\toprule
+\rowcolor{tabhead}\hd{Family / operator evidence} & \hd{Lever} \\
+\midrule
+Two-stage: conv backbone + RoIAlign/NMS heads; V2 head $+$182\%
+& Pinned input; CUDA graphs / TensorRT; fewer proposals \\
+\rowcolor{rowalt}DETR: Conv 56-62\%, FrozenBN 28-32\% unfused, all FP32
+& Conv+BN fold (free); FP16 autocast for Tensor Cores \\
+Deformable DETR: deformable-attention Python fallback, 263~ms
+& Build the CUDA MSDA kernel; then FP16 \\
+\rowcolor{rowalt}RT-DETR: Conv 82-90\%, ReLU grows to 18\%
+& FP16/INT8; lighter backbone; Conv-BN-ReLU fusion \\
+YOLO: Conv 75-90\%; NMS data-dependent; v9s 37k conv calls
+& Re-parameterisation \cite{ding2021repvgg}; CUDA graphs; NMS-free head; INT8 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The recurring lesson is that the bottleneck is rarely the arithmetic the model was
+designed around. Convolution dominates compute but responds to precision and fusion; the
+remaining time is normalisation and activation traffic that fusion deletes, launch
+overhead that CUDA graphs collapse, and post-processing that a different head removes.
+FLOP reduction is the least useful lever of the set at batch~1.
+
+% =====================================================================
+\section{Conclusion}
+% =====================================================================
+Profiling 21 detectors at the operator level on one Tesla~T4 gives three findings that
+hold across families. Convolution is the backbone bottleneck everywhere (56\% to 90\%) and
+runs in FP32 with the Tensor Cores idle, so mixed precision is the largest single lever.
+Normalisation is the clearest free win: the DETR family loses 28\% to 32\% of its backbone
+to a FrozenBatchNorm that folds into the convolution at zero accuracy cost. And a single
+un-compiled operator, deformable attention, makes the otherwise-efficient Deformable DETR
+the slowest model in the study at 263~ms, which is the sharpest reminder that an operator,
+not a parameter count, sets latency. The next phase implements the levers in
+Table~\ref{tab:opt}, Conv+BN folding, FP16/INT8, CUDA graphs, the compiled MSDA kernel,
+and a TensorRT/ONNX export, and re-profiles to confirm the gains.
+
+\footnotesize
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

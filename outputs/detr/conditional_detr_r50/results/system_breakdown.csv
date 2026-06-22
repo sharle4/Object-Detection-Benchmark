@@ -1,0 +1,5 @@
+component,ms,pct_of_wall,source
+gpu_compute_kernels,78.09764436666775,95.3874463336472,torch.profiler self_cuda_time_total (non-copy ops)
+memory_copies_d2d,0.7238008666665997,0.8840409577689476,torch.profiler self_cuda_time_total (copy_/contiguous/clone/_to_copy)
+cpu_python_and_launch,3.0526874418365475,3.728512708583848,wall (cuda.Event) - gpu_compute - mem_copies (Nsight cuda_api_sum has the precise split)
+wall_clock_total,81.8741326751709,100.0,mean over 1000 cuda.Event timings
