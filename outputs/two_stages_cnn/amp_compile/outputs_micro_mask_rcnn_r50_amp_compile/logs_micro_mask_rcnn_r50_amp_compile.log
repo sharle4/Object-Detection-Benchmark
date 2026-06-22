@@ -1,0 +1,280 @@
+
+[Nsys Subprocess] Running profiling for mask_rcnn_r50 with optimization amp_compile
+[Nsys Command]: nsys profile -t cuda,nvtx,osrt -o outputs_micro_mask_rcnn_r50_amp_compile/nsys_report_mask_rcnn_r50_amp_compile --force-overwrite true /usr/bin/python3 -m src.main --model mask_rcnn_r50 --opt amp_compile --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --output-dir outputs_micro_mask_rcnn_r50_amp_compile --nsys --nsys-internal
+
+==================================================
+ Démarrage du pipeline pour : mask_rcnn_r50 (Opt: amp_compile)
+==================================================
+
+[Phase 1] Setup & Data Loading
+Downloading: "https://download.pytorch.org/models/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth" to /root/.cache/torch/hub/checkpoints/maskrcnn_resnet50_fpn_coco-bf2d0c1e.pth
+
+  0%|          | 0.00/170M [00:00<?, ?B/s]
+  4%|▎         | 6.25M/170M [00:00<00:02, 65.0MB/s]
+  7%|▋         | 12.5M/170M [00:00<00:02, 64.6MB/s]
+ 18%|█▊        | 29.9M/170M [00:00<00:01, 118MB/s] 
+ 28%|██▊       | 47.4M/170M [00:00<00:00, 143MB/s]
+ 38%|███▊      | 64.6M/170M [00:00<00:00, 156MB/s]
+ 47%|████▋     | 79.6M/170M [00:00<00:00, 156MB/s]
+ 56%|█████▌    | 94.6M/170M [00:00<00:00, 148MB/s]
+ 66%|██████▋   | 113M/170M [00:00<00:00, 161MB/s] 
+ 77%|███████▋  | 130M/170M [00:00<00:00, 167MB/s]
+ 87%|████████▋ | 148M/170M [00:01<00:00, 173MB/s]
+ 97%|█████████▋| 165M/170M [00:01<00:00, 172MB/s]
+100%|██████████| 170M/170M [00:01<00:00, 153MB/s]
+[Opt] PyTorch AMP + torch.compile...
+loading annotations into memory...
+Done (t=0.47s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 10 itérations...
+
+Warmup:   0%|          | 0/10 [00:00<?, ?it/s]W0605 10:06:33.971000 8481 torch/_logging/_internal.py:1279] [3/0] Profiler record function <class 'torch.autograd.profiler.record_function'> will be ignored
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0] Graph break from `Tensor.item()`, consider setting:
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]     torch._dynamo.config.capture_scalar_outputs = True
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0] or:
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]     env TORCHDYNAMO_CAPTURE_SCALAR_OUTPUTS=1
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0] to include these operations in the captured graph.
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0] 
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0] Graph break: from user code at:
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/models/detection/roi_heads.py", line 772, in forward
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]     box_features = self.box_roi_pool(features, proposals, image_shapes)
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/ops/poolers.py", line 310, in forward
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]     self.scales, self.map_levels = _setup_scales(
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/ops/poolers.py", line 122, in _setup_scales
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]     scales = [_infer_scale(feat, original_input_shape) for feat in features]
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]   File "/usr/local/lib/python3.12/dist-packages/torchvision/ops/poolers.py", line 104, in _infer_scale
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0]     scale = 2 ** float(torch.tensor(approx_scale).log2().round())
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0] 
+W0605 10:06:44.090000 8481 torch/_dynamo/variables/tensor.py:1379] [26/0] 
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+W0605 10:06:57.440000 8481 torch/_inductor/utils.py:1731] [43/0] Not enough SMs to use max_autotune_gemm mode
+
+Warmup:  10%|█         | 1/10 [00:35<05:16, 35.12s/it]/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+/usr/local/lib/python3.12/dist-packages/torchvision/_meta_registrations.py:173: FutureWarning: `create_unbacked_symint` is deprecated, please use `new_dynamic_size` instead
+  num_to_keep = ctx.create_unbacked_symint()
+W0605 10:07:21.476000 8481 torch/_dynamo/convert_frame.py:1743] [37/8] torch._dynamo hit config.recompile_limit (8)
+W0605 10:07:21.476000 8481 torch/_dynamo/convert_frame.py:1743] [37/8]    function: 'roi_align' (/usr/local/lib/python3.12/dist-packages/torchvision/ops/roi_align.py:203)
+W0605 10:07:21.476000 8481 torch/_dynamo/convert_frame.py:1743] [37/8]    last reason: 37/7: tensor 'boxes' size mismatch at index 0. expected 0, actual 658
+W0605 10:07:21.476000 8481 torch/_dynamo/convert_frame.py:1743] [37/8] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W0605 10:07:21.476000 8481 torch/_dynamo/convert_frame.py:1743] [37/8] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+
+Warmup:  20%|██        | 2/10 [01:01<03:58, 29.80s/it]
+Warmup:  30%|███       | 3/10 [01:05<02:05, 17.97s/it]
+Warmup:  40%|████      | 4/10 [01:06<01:08, 11.38s/it]
+Warmup:  50%|█████     | 5/10 [01:08<00:40,  8.06s/it]
+Warmup:  60%|██████    | 6/10 [01:10<00:23,  5.92s/it]
+Warmup:  70%|███████   | 7/10 [01:20<00:22,  7.38s/it]
+Warmup:  80%|████████  | 8/10 [01:30<00:16,  8.04s/it]W0605 10:08:00.850000 8481 torch/_dynamo/convert_frame.py:1743] [47/8] torch._dynamo hit config.recompile_limit (8)
+W0605 10:08:00.850000 8481 torch/_dynamo/convert_frame.py:1743] [47/8]    function: 'paste_masks_in_image' (/usr/local/lib/python3.12/dist-packages/torchvision/models/detection/roi_heads.py:486)
+W0605 10:08:00.850000 8481 torch/_dynamo/convert_frame.py:1743] [47/8]    last reason: 47/7: tensor 'boxes' size mismatch at index 0. expected 100, actual 5
+W0605 10:08:00.850000 8481 torch/_dynamo/convert_frame.py:1743] [47/8] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W0605 10:08:00.850000 8481 torch/_dynamo/convert_frame.py:1743] [47/8] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+
+Warmup: 100%|██████████| 10/10 [01:32<00:00,  4.67s/it]
+Warmup: 100%|██████████| 10/10 [01:32<00:00,  9.21s/it]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 15 images...
+
+Latence:   0%|          | 0/15 [00:00<?, ?it/s]
+Latence:   7%|▋         | 1/15 [00:00<00:01,  7.33it/s]
+Latence:  20%|██        | 3/15 [00:00<00:01,  7.46it/s]
+Latence:  33%|███▎      | 5/15 [00:00<00:01,  9.01it/s]
+Latence:  47%|████▋     | 7/15 [00:00<00:00, 11.32it/s]
+Latence:  60%|██████    | 9/15 [00:00<00:00, 10.18it/s]
+Latence:  73%|███████▎  | 11/15 [00:01<00:00, 11.39it/s]
+Latence:  87%|████████▋ | 13/15 [00:01<00:00, 11.00it/s]
+Latence: 100%|██████████| 15/15 [00:01<00:00, 10.65it/s]
+Latence: 100%|██████████| 15/15 [00:01<00:00, 10.29it/s]
+[Latence] P50: 73.87ms | P90: 154.95ms | P99: 175.06ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+
+mAP Inference:   0%|          | 0/15 [00:00<?, ?it/s]
+mAP Inference:   7%|▋         | 1/15 [00:00<00:03,  4.62it/s]
+mAP Inference:  20%|██        | 3/15 [00:00<00:01,  8.38it/s]
+mAP Inference:  33%|███▎      | 5/15 [00:00<00:00, 11.44it/s]
+mAP Inference:  47%|████▋     | 7/15 [00:00<00:00, 13.81it/s]
+mAP Inference:  60%|██████    | 9/15 [00:00<00:00, 11.38it/s]
+mAP Inference:  73%|███████▎  | 11/15 [00:00<00:00, 12.61it/s]
+mAP Inference:  87%|████████▋ | 13/15 [00:01<00:00, 12.06it/s]
+mAP Inference: 100%|██████████| 15/15 [00:01<00:00, 11.49it/s]
+mAP Inference: 100%|██████████| 15/15 [00:01<00:00, 10.69it/s]
+Loading and preparing results...
+DONE (t=0.00s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=0.01s).
+Accumulating evaluation results...
+DONE (t=0.08s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.000
+[mAP] Résultat mAP: 0.0000
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 15 images...
+/usr/local/lib/python3.12/dist-packages/torch/profiler/profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+WARNING:2026-06-05 10:08:05 8481:8481 init.cpp:116] function cbapi->getCuptiStatus() failed with error CUPTI_ERROR_MULTIPLE_SUBSCRIBERS_NOT_SUPPORTED (39)
+WARNING:2026-06-05 10:08:05 8481:8481 init.cpp:117] CUPTI initialization failed - CUDA profiler activities will be missing
+INFO:2026-06-05 10:08:05 8481:8481 init.cpp:119] If you see CUPTI_ERROR_INSUFFICIENT_PRIVILEGES, refer to https://developer.nvidia.com/nvidia-development-tools-solutions-err-nvgpuctrperm-cupti
+
+Macro Profiling:   0%|          | 0/15 [00:00<?, ?it/s]
+Macro Profiling:   7%|▋         | 1/15 [00:00<00:02,  6.86it/s]
+Macro Profiling:  13%|█▎        | 2/15 [00:00<00:02,  5.47it/s]
+Macro Profiling:  20%|██        | 3/15 [00:00<00:01,  6.38it/s]
+Macro Profiling:  33%|███▎      | 5/15 [00:00<00:01,  8.77it/s]
+Macro Profiling:  47%|████▋     | 7/15 [00:00<00:00, 10.67it/s]
+Macro Profiling:  60%|██████    | 9/15 [00:01<00:00,  8.54it/s]
+Macro Profiling:  73%|███████▎  | 11/15 [00:01<00:00,  9.59it/s]
+Macro Profiling:  87%|████████▋ | 13/15 [00:01<00:00,  9.12it/s]
+Macro Profiling:  93%|█████████▎| 14/15 [00:01<00:00,  8.08it/s]
+Macro Profiling: 100%|██████████| 15/15 [00:01<00:00,  8.48it/s]
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                            Torch-Compiled Region: 12/1         0.08%       1.332ms        75.24%        1.316s      87.766ms            15  
+                            Torch-Compiled Region: 25/1         0.06%       1.027ms        65.27%        1.142s      76.137ms            15  
+                             Torch-Compiled Region: 0/1         0.09%       1.650ms        61.27%        1.072s     119.123ms             9  
+                            Torch-Compiled Region: 44/1         0.42%       7.366ms        48.28%     844.882ms      56.325ms            15  
+                            Torch-Compiled Region: 48/0         2.23%      39.058ms        45.22%     791.347ms       1.988ms           398  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 1.750s
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs_micro_mask_rcnn_r50_amp_compile/mask_rcnn_r50_amp_compile_results.json
+-> Graphique exporté : outputs_micro_mask_rcnn_r50_amp_compile/charts/mask_rcnn_r50_amp_compile_macro.png
+Collecting data...
+Generating '/tmp/nsys-report-66fb.qdstrm'
+
+[1/1] [0%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [0%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [0%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [6%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [5%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [12%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [11%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [10%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [9%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [8%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=15%                        ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=16%                        ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=15%                        ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [14%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [13%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [12%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [11%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [10%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [9%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [8%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [7%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [6%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [7%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [8%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [9%                          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [10%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [11%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [12%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [13%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [14%                         ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=15%                        ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=16%                        ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=17%                        ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==18%                       ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==19%                       ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==20%                       ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==21%                       ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===22%                      ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===23%                      ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===24%                      ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [====25%                     ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [====26%                     ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [====27%                     ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [====28%                     ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=====29%                    ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=====30%                    ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=====31%                    ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=====32%                    ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [======33%                   ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [======34%                   ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [======35%                   ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=======36%                  ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=======37%                  ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=======38%                  ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=======39%                  ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [========40%                 ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [========41%                 ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [========42%                 ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=========43%                ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=========44%                ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=========45%                ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=========46%                ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==========47%               ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==========48%               ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==========49%               ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===========50%              ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===========51%              ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===========52%              ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===========53%              ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [============54%             ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [============55%             ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [============56%             ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [============57%             ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=============58%            ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=============59%            ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [=============60%            ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==============61%           ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==============62%           ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==============63%           ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [==============64%           ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [===============65%          ] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [========================100%] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[1/1] [========================100%] nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+Generated:
+    /content/ProjectDSAI2026_2/outputs_micro_mask_rcnn_r50_amp_compile/nsys_report_mask_rcnn_r50_amp_compile.nsys-rep
+[Nsys Subprocess] Exit code: 0
+
+==========================================================
+ 1. Conversion de la trace en base de données SQLite...
+==========================================================
+Running: nsys export -t sqlite nsys_report_mask_rcnn_r50_amp_compile.nsys-rep (in outputs_micro_mask_rcnn_r50_amp_compile)
+
+==========================================================
+ 2. Génération des rapports statistiques (CSV)...
+==========================================================
+Running: nsys stats --report cuda_gpu_kern_sum,cuda_gpu_mem_time_sum --format csv --force-overwrite true --output nsys_stats_mask_rcnn_r50_amp_compile nsys_report_mask_rcnn_r50_amp_compile.nsys-rep (in outputs_micro_mask_rcnn_r50_amp_compile)
+-> Fichiers SQLite et CSV générés dans outputs_micro_mask_rcnn_r50_amp_compile
+==========================================================

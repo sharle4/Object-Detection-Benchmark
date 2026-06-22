@@ -1,5 +1,6 @@
-.claude/
 __pycache__/
+outputs/two_stages_cnn/*/*/tensorboard
+.claude/
 *.pyc
 CLAUDE.md
 results/distill/*.json

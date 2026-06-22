@@ -1,0 +1,169 @@
+
+[Nsys Subprocess] Running profiling for faster_rcnn_r50 with optimization none
+[Nsys Command]: nsys profile -t cuda,nvtx,osrt -o outputs_micro_faster_rcnn_r50_none/nsys_report_faster_rcnn_r50_none --force-overwrite true /usr/bin/python3 -m src.main --model faster_rcnn_r50 --opt none --coco-root ./val2017 --coco-ann ./annotations/instances_val2017.json --output-dir outputs_micro_faster_rcnn_r50_none --nsys --nsys-internal
+
+==================================================
+ Démarrage du pipeline pour : faster_rcnn_r50 (Opt: none)
+==================================================
+
+[Phase 1] Setup & Data Loading
+[Opt] Aucune optimisation appliquée (Baseline PyTorch Eager).
+loading annotations into memory...
+Done (t=0.87s)
+creating index...
+index created!
+
+[Phase 2] Warmup
+[Warmup] Démarrage de 10 itérations...
+
+Warmup:   0%|          | 0/10 [00:00<?, ?it/s]
+Warmup:  10%|█         | 1/10 [00:00<00:08,  1.06it/s]
+Warmup:  30%|███       | 3/10 [00:01<00:02,  3.15it/s]
+Warmup:  50%|█████     | 5/10 [00:01<00:00,  5.26it/s]
+Warmup:  70%|███████   | 7/10 [00:01<00:00,  6.91it/s]
+Warmup:  90%|█████████ | 9/10 [00:01<00:00,  8.90it/s]
+Warmup: 100%|██████████| 10/10 [00:01<00:00,  6.19it/s]
+[Warmup] Terminé.
+
+[Phase 3a] Benchmarking Latence pure (Sans D2H transfer)
+[Latence] Profiling de la latence sur 15 images...
+
+Latence:   0%|          | 0/15 [00:00<?, ?it/s]
+Latence:   7%|▋         | 1/15 [00:00<00:01,  9.09it/s]
+Latence:  20%|██        | 3/15 [00:00<00:00, 14.66it/s]
+Latence:  33%|███▎      | 5/15 [00:00<00:00, 16.53it/s]
+Latence:  47%|████▋     | 7/15 [00:00<00:00, 17.53it/s]
+Latence:  60%|██████    | 9/15 [00:00<00:00, 18.10it/s]
+Latence:  73%|███████▎  | 11/15 [00:00<00:00, 18.52it/s]
+Latence:  93%|█████████▎| 14/15 [00:00<00:00, 19.20it/s]
+Latence: 100%|██████████| 15/15 [00:00<00:00, 17.84it/s]
+[Latence] P50: 49.05ms | P90: 53.20ms | P99: 57.86ms
+
+[Phase 3b] Benchmarking mAP (pycocotools)
+[mAP] Évaluation de la précision (mAP) en cours...
+
+mAP Inference:   0%|          | 0/15 [00:00<?, ?it/s]
+mAP Inference:   7%|▋         | 1/15 [00:00<00:02,  6.19it/s]
+mAP Inference:  20%|██        | 3/15 [00:00<00:00, 12.31it/s]
+mAP Inference:  33%|███▎      | 5/15 [00:00<00:00, 15.03it/s]
+mAP Inference:  47%|████▋     | 7/15 [00:00<00:00, 16.54it/s]
+mAP Inference:  67%|██████▋   | 10/15 [00:00<00:00, 18.12it/s]
+mAP Inference:  87%|████████▋ | 13/15 [00:00<00:00, 18.90it/s]
+mAP Inference: 100%|██████████| 15/15 [00:00<00:00, 16.25it/s]
+Loading and preparing results...
+DONE (t=0.00s)
+creating index...
+index created!
+Running per image evaluation...
+Evaluate annotation type *bbox*
+DONE (t=0.02s).
+Accumulating evaluation results...
+DONE (t=0.09s).
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50      | area=   all | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.75      | area=   all | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Precision  (AP) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=  1 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets= 10 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=   all | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= small | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area=medium | maxDets=100 ] = 0.000
+ Average Recall     (AR) @[ IoU=0.50:0.95 | area= large | maxDets=100 ] = 0.000
+[mAP] Résultat mAP: 0.0000
+
+[Phase 4] Macro-Profiling (torch.profiler)
+[Macro-Profiling] Démarrage sur 15 images...
+/usr/local/lib/python3.12/dist-packages/torch/profiler/profiler.py:224: UserWarning: Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True.
+  _warn_once(
+WARNING:2026-06-05 09:46:27 11285:11285 init.cpp:116] function cbapi->getCuptiStatus() failed with error CUPTI_ERROR_MULTIPLE_SUBSCRIBERS_NOT_SUPPORTED (39)
+WARNING:2026-06-05 09:46:27 11285:11285 init.cpp:117] CUPTI initialization failed - CUDA profiler activities will be missing
+INFO:2026-06-05 09:46:27 11285:11285 init.cpp:119] If you see CUPTI_ERROR_INSUFFICIENT_PRIVILEGES, refer to https://developer.nvidia.com/nvidia-development-tools-solutions-err-nvgpuctrperm-cupti
+
+Macro Profiling:   0%|          | 0/15 [00:00<?, ?it/s]
+Macro Profiling:   7%|▋         | 1/15 [00:00<00:01,  9.27it/s]
+Macro Profiling:  20%|██        | 3/15 [00:00<00:00, 14.13it/s]
+Macro Profiling:  33%|███▎      | 5/15 [00:00<00:00, 13.87it/s]
+Macro Profiling:  47%|████▋     | 7/15 [00:00<00:00, 14.29it/s]
+Macro Profiling:  60%|██████    | 9/15 [00:00<00:00, 15.23it/s]
+Macro Profiling:  73%|███████▎  | 11/15 [00:00<00:00, 16.22it/s]
+Macro Profiling:  87%|████████▋ | 13/15 [00:00<00:00, 17.19it/s]
+Macro Profiling: 100%|██████████| 15/15 [00:00<00:00, 17.29it/s]
+Macro Profiling: 100%|██████████| 15/15 [00:00<00:00, 15.84it/s]
+/content/ProjectDSAI2026_2/src/utils.py:63: FutureWarning: 
+
+Passing `palette` without assigning `hue` is deprecated and will be removed in v0.14.0. Assign the `x` variable to `hue` and set `legend=False` for the same effect.
+
+  sns.barplot(x=modules, y=times, palette="viridis")
+
+[Macro-Profiling] --- Top 5 Opérations PyTorch les plus coûteuses ---
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg    # of Calls  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+enumerate(DataLoader)#_MultiProcessingDataLoaderIter...         5.34%      48.921ms         5.36%      49.124ms       3.275ms            15  
+                                            aten::empty         0.95%       8.688ms         0.95%       8.688ms       6.863us          1266  
+                                             aten::set_         0.10%     893.205us         0.10%     893.205us       5.413us           165  
+                                               aten::to         0.14%       1.249ms        11.64%     106.709ms     169.379us           630  
+                                         aten::_to_copy         0.23%       2.091ms        11.50%     105.460ms     390.591us           270  
+-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 916.937ms
+
+
+[Phase 5] Export des résultats
+-> JSON exporté : outputs_micro_faster_rcnn_r50_none/faster_rcnn_r50_none_results.json
+-> Graphique exporté : outputs_micro_faster_rcnn_r50_none/charts/faster_rcnn_r50_none_macro.png
+Collecting data...
+Generating '/tmp/nsys-report-8eeb.qdstrm'
+
+[1/1] [0%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [0%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [0%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [13%                         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [11%                         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [9%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [8%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [7%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [6%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [5%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [6%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [7%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [9%                          ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [10%                         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [11%                         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [12%                         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [13%                         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [=16%                        ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [=17%                        ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [==18%                       ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [===22%                      ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [===23%                      ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [===24%                      ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [====25%                     ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [====26%                     ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [====27%                     ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [=====32%                    ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [=======38%                  ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [=========45%                ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [===========51%              ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [============57%             ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [==============63%           ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [================69%         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [================70%         ] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [========================100%] nsys_report_faster_rcnn_r50_none.nsys-rep
+[1/1] [========================100%] nsys_report_faster_rcnn_r50_none.nsys-rep
+Generated:
+    /content/ProjectDSAI2026_2/outputs_micro_faster_rcnn_r50_none/nsys_report_faster_rcnn_r50_none.nsys-rep
+[Nsys Subprocess] Exit code: 0
+
+==========================================================
+ 1. Conversion de la trace en base de données SQLite...
+==========================================================
+Running: nsys export -t sqlite outputs_micro_faster_rcnn_r50_none/nsys_report_faster_rcnn_r50_none.nsys-rep
+
+==========================================================
+ 2. Génération des rapports statistiques (CSV)...
+==========================================================
+Running: nsys stats --report cuda_gpu_kern_sum,cuda_gpu_mem_time_sum --format csv --force-overwrite true --output outputs_micro_faster_rcnn_r50_none/nsys_stats_faster_rcnn_r50_none outputs_micro_faster_rcnn_r50_none/nsys_report_faster_rcnn_r50_none.nsys-rep
+-> Fichiers SQLite et CSV générés dans outputs_micro_faster_rcnn_r50_none
+==========================================================

@@ -1,0 +1,19 @@
+{
+    "model_name": "mask_rcnn_r50_fuse_bn",
+    "hardware": "T4",
+    "metrics": {
+        "mAP": 0.0,
+        "latency_ms": {
+            "p50": 71.52230072021484,
+            "p90": 156.9797821044922,
+            "p99": 173.32585968017577
+        }
+    },
+    "macro_profiling_ms": {
+        "backbone": 0.0,
+        "fpn": 0.0,
+        "rpn": 0.0,
+        "roi_head": 0.0,
+        "post_process": 0.0
+    }
+}

@@ -1,0 +1,217 @@
+Time (%),Total Time (ns),Instances,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name
+22.7,672424872,1254,536224.0,243324.5,58655,6159903,864554.9,_5x_cudnn_volta_scudnn_winograd_128x128_ldg1_ldg4_relu_tile148t_nt_v1
+13.1,389858037,1706,228521.7,137374.0,37216,3076015,254702.0,volta_sgemm_128x64_nn
+10.8,319115206,66,4835078.9,4763859.5,248732,9166480,2672122.4,volta_sgemm_128x128_tn
+7.9,234346132,11996,19535.4,19744.0,13760,22496,980.0,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<int>, std::array<char *, (unsigned long)1>>(int, T2, T3)"
+4.9,145814979,377,386777.1,122494.0,6176,2794836,586861.3,"void vision::ops::<unnamed>::roi_align_forward_kernel_impl<float>(int, const T1 *, T1, int, int, int, int, int, int, bool, const T1 *, T1 *)"
+2.7,80593192,2017,39957.0,13248.0,6880,336027,74838.7,triton_poi_fused_stack_0
+2.2,65833508,49,1343541.0,986160.0,216189,9027696,1622730.1,"void cudnn::detail::dgrad2d_alg1_1<float, (int)0, (int)6, (int)6, (int)5, (int)4, (int)4, (bool)0, (bool)1>(int, int, int, const T1 *, int, const T1 *, int, T1 *, kernel_grad_params, unsigned long long, int, unsigned long long, int, float, int, int)"
+1.7,50783253,162,313476.9,255483.5,188317,943441,127894.5,_5x_cudnn_volta_scudnn_128x128_relu_medium_nn_v1
+1.7,49991747,110,454470.4,349914.5,5184,1749797,482194.2,"vision::ops::<unnamed>::gather_keep_from_mask(bool *, const unsigned long long *, int)"
+1.6,47135223,122,386354.3,354427.0,142622,901489,213224.0,volta_sgemm_128x64_tn
+1.6,46322150,312,148468.4,127166.0,63775,389050,64933.2,volta_sgemm_64x64_nn
+1.5,43832808,113,387901.0,319355.0,220220,1099535,161056.1,_5x_cudnn_volta_scudnn_128x64_relu_xregs_large_nn_v1
+1.2,37071949,1254,29563.0,26016.0,3200,130366,30841.0,"void cudnn::winograd::generateWinogradTilesKernel<(int)0, float, float>(cudnn::winograd::GenerateWinogradTilesParams<T2, T3>)"
+1.2,36740123,55,668002.2,543415.0,306619,1172494,288571.6,_5x_cudnn_volta_scudnn_128x32_sliced1x4_ldg4_relu_exp_medium_nhwc_tn_v1
+1.2,36584623,259,141253.4,166909.0,8384,640405,97473.6,triton_poi_fused_convolution_relu_1
+1.1,32761216,152,215534.3,177261.5,141789,976017,97992.0,volta_sgemm_128x128_nn
+1.1,31636976,377,83917.7,30879.0,4704,510584,115776.6,"void at::native::index_elementwise_kernel<(int)128, (int)4, void at::native::gpu_index_kernel<void at::native::index_put_kernel_impl<at::native::OpaqueType<(int)4>>(at::TensorIterator &, c10::ArrayRef<long>, c10::ArrayRef<long>)::[lambda(char *, const char *, long) (instance 1)]>(at::TensorIteratorBase &, c10::ArrayRef<long>, c10::ArrayRef<long>, const T1 &, bool)::[lambda(int) (instance 1)]>(long, T3)"
+1.0,29989217,54,555355.9,453689.0,350619,1193741,228500.9,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_3
+0.9,26474099,114,232228.9,243484.0,38431,297755,49134.9,triton_poi_fused_add_mul_relu_rsqrt_sub_view_4
+0.9,26341560,546,48244.6,11984.0,1216,219420,70824.7,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<float>, std::array<char *, (unsigned long)1>>(int, T2, T3)"
+0.9,25632225,172,149024.6,117918.5,49503,439130,116931.6,"void cudnn::winograd_nonfused::winogradForwardData4x4<float, float>(cudnn::winograd_nonfused::WinogradDataParams<T1, T2>)"
+0.9,25408328,6,4234721.3,4355098.0,2668597,5591430,1276769.9,volta_gcgemm_64x32_nt
+0.8,23687636,423,55999.1,43968.0,4000,197629,51952.5,triton_poi_fused_convolution_relu_0
+0.8,23514435,57,412533.9,364762.0,41279,1263116,233858.9,_5x_cudnn_volta_scudnn_128x64_relu_small_nn_v1
+0.8,23075945,172,134162.5,107070.0,51200,386138,101141.6,"void cudnn::winograd_nonfused::winogradForwardOutput4x4<float, float>(cudnn::winograd_nonfused::WinogradOutputParams<T1, T2>)"
+0.7,20060643,162,123831.1,125054.5,108350,150493,9435.2,triton_poi_fused_add_mul_relu_rsqrt_sub_view_8
+0.6,18760610,2083,9006.5,5471.0,2911,74079,9673.5,triton_poi_fused__to_copy__unsafe_index_add_arange_clamp_expand_mul_sub_view_0
+0.6,17539564,271,64721.6,65279.0,56255,123422,5964.1,triton_poi_fused_add_mul_relu_rsqrt_sub_view_12
+0.6,16555832,183,90469.0,37823.0,6048,609430,112381.5,volta_sgemm_128x32_nn
+0.5,15139031,2039,7424.7,5856.0,3808,25663,4676.2,triton_poi_fused_zeros_1
+0.5,14218145,324,43883.2,42735.0,32735,64447,5510.9,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_2
+0.5,13865565,53,261614.4,223804.0,159581,549975,101663.0,triton_poi_fused__to_copy__unsafe_index_add_arange_clamp_div_lift_fresh_mul_sub_unsqueeze_view_0
+0.4,13076014,54,242148.4,203676.5,152125,499096,91485.6,triton_poi_fused_add_max_pool2d_with_indices_mul_relu_rsqrt_sub_view_1
+0.4,13001460,54,240767.8,241708.0,207644,295835,18895.7,triton_poi_fused_add_mul_relu_rsqrt_sub_view_3
+0.4,12143553,220,55198.0,33663.5,8032,300379,59697.0,"void at::native::sbtopk::gatherTopK<float, unsigned int, (int)1, (bool)0>(at::cuda::detail::TensorInfo<const T1, T2>, T2, T2, bool, T2, T2, at::cuda::detail::TensorInfo<T1, T2>, T2, at::cuda::detail::TensorInfo<long, T2>, T2, T1 *)"
+0.4,10903323,311,35058.9,29088.0,21087,63327,12824.4,"void at::native::radixSortKVInPlace<(int)-2, (int)-1, (int)32, (int)32, float, long, unsigned int>(at::cuda::detail::TensorInfo<T5, T7>, T7, T7, T7, at::cuda::detail::TensorInfo<T6, T7>, T7, bool)"
+0.4,10411097,172,60529.6,60223.0,57855,65471,1264.3,"void cudnn::winograd_nonfused::winogradForwardFilter4x4<float, float>(cudnn::winograd_nonfused::WinogradFilterParams<T1, T2>)"
+0.3,10354143,110,94128.6,74206.5,10144,303451,83989.2,"void vision::ops::<unnamed>::nms_kernel_impl<float>(int, double, const T1 *, unsigned long long *)"
+0.3,9980226,10,998022.6,806995.5,742996,1692773,318839.0,_5x_cudnn_volta_scudnn_128x32_relu_small_nn_v1
+0.3,9668228,54,179041.3,180253.0,152893,224285,15342.7,triton_poi_fused_add_mul_relu_rsqrt_sub_view_0
+0.3,8755772,54,162143.9,159469.5,138398,203580,13561.9,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_6
+0.3,8269885,6,1378314.2,1373802.5,1364970,1405130,15273.7,"void fft2d_r2c_32x32<float, (bool)0, (unsigned int)1, (bool)0>(float2 *, const T1 *, int, int, int, int, int, int, int, int, int, cudnn::reduced_divisor, bool, int2, int, int)"
+0.3,7743494,54,143398.0,118062.0,90718,306331,58475.9,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_2
+0.3,7431437,216,34404.8,18095.5,5984,118590,35378.4,"void gemmSN_NN_kernel<float, (int)256, (int)4, (int)2, (int)8, (int)3, (int)4, (bool)0, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<float>>(cublasGemmSmallNParams<T9, T10, T11, T1>)"
+0.2,6954724,378,18398.7,16079.0,10848,34399,5667.9,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_6
+0.2,6744535,124,54391.4,19056.0,4416,201757,53099.6,"void cudnn::engines_precompiled::nchwToNhwcKernel<float, float, float, (bool)0, (bool)1, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nchw2nhwc_params_t<T3>, const T1 *, T2 *)"
+0.2,6478236,55,117786.1,116926.0,101375,226620,17423.3,triton_poi_fused_add_mul_relu_rsqrt_sub_view_7
+0.2,6432092,584,11013.9,11167.5,7552,14944,1987.1,triton_poi_fused_stack_1
+0.2,6307554,1516,4160.7,3840.0,1600,6784,975.9,triton_poi_fused_constant_pad_nd_1
+0.2,5806883,59,98421.7,85151.0,60927,218365,34164.2,volta_sgemm_32x128_tn
+0.2,5753380,23,250147.0,164253.0,44992,689621,241500.7,"void at::native::<unnamed>::CatArrayBatchedCopy_vectorized<at::native::<unnamed>::OpaqueType<(unsigned int)4>, unsigned int, (int)1, (int)128, (int)1, (int)16, (int)4>(char *, at::native::<unnamed>::CatArrInputTensorMetadata<T1, T2, T4, T5>, at::native::<unnamed>::TensorSizeStride<T2, (unsigned int)4>, int, T2)"
+0.2,5702155,14,407296.8,278523.5,272924,1017713,216443.9,_5x_cudnn_volta_scudnn_128x64_sliced1x2_ldg4_relu_exp_medium_nhwc_tn_v1
+0.2,5669003,2712,2090.3,1920.0,1376,4032,616.1,"void at::native::vectorized_elementwise_kernel<(int)4, void at::native::compare_scalar_kernel<long>(at::TensorIteratorBase &, at::native::<unnamed>::OpType, T1)::[lambda(long) (instance 1)], std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.2,5535819,823,6726.4,6335.0,2624,15231,2879.0,"void at::native::index_elementwise_kernel<(int)128, (int)4, void at::native::gpu_index_kernel<void at::native::index_kernel_impl<at::native::OpaqueType<(int)4>>(at::TensorIteratorBase &, c10::ArrayRef<long>, c10::ArrayRef<long>)::[lambda(char *, const char *, long) (instance 1)]>(at::TensorIteratorBase &, c10::ArrayRef<long>, c10::ArrayRef<long>, const T1 &, bool)::[lambda(int) (instance 1)]>(long, T3)"
+0.2,5377032,2725,1973.2,1824.0,1312,3328,588.0,"void at::native::vectorized_elementwise_kernel<(int)2, at::native::CUDAFunctor_add<long>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.2,5270925,53,99451.4,85471.0,62303,203613,37476.0,triton_poi_fused__to_copy_add_arange_clamp_copy_mul_new_full_select_slice_sub_1
+0.2,5262153,598,8799.6,8704.0,5024,16160,2763.9,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_10
+0.2,5126164,1628,3148.7,2528.0,1568,12896,1683.8,"void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 3)]::operator ()() const::[lambda() (instance 7)]::operator ()() const::[lambda(float) (instance 1)]>(at::TensorIteratorBase &, const T1 &)::[lambda(int) (instance 1)]>(int, T3)"
+0.2,5103156,2806,1818.7,1664.0,1216,3104,512.4,triton_poi_fused_add_select_sub_0
+0.2,4902193,49,100044.8,68959.0,12704,625686,119442.9,"void cudnn::engines_precompiled::scalePackedTensor_kernel<float, float>(long, T1 *, T2)"
+0.2,4901148,2731,1794.6,1664.0,1215,2976,514.2,"void at::native::unrolled_elementwise_kernel<at::native::CUDAFunctor_add<long>, std::array<char *, (unsigned long)3>, (int)4, TrivialOffsetCalculator<(int)2, unsigned int>, TrivialOffsetCalculator<(int)1, unsigned int>, at::native::memory::LoadWithoutCast, at::native::memory::StoreWithoutCast>(int, T1, T2, T4, T5, T6, T7)"
+0.1,4298904,57,75419.4,79166.0,4992,99006,18035.8,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_5
+0.1,4293244,6,715540.7,718260.5,666422,758612,33883.4,"void fft2d_c2r_32x32<float, (bool)0, (bool)0, (unsigned int)0, (bool)0, (bool)0>(T1 *, const float2 *, int, int, int, int, int, int, int, int, int, float, float, cudnn::reduced_divisor, bool, T1 *, T1 *, int2, cudnnActivationStruct, int, int)"
+0.1,4141058,109,37991.4,19360.0,2336,121182,36768.5,triton_red_fused__to_copy_add_max_mul_unsqueeze_0
+0.1,3547592,61,58157.2,63391.0,18016,73119,14881.1,triton_poi_fused_add_mul_relu_rsqrt_sub_view_11
+0.1,3203249,110,29120.4,29199.5,26080,31904,1184.9,triton_poi_fused_addmm_relu_0
+0.1,3071819,776,3958.5,3328.0,1728,11840,1773.1,"void at_cuda_detail::cub::DeviceSelectSweepKernel<at_cuda_detail::cub::detail::device_select_policy_hub<long, bool, int, (bool)0, (bool)0>::Policy900, at_cuda_detail::cub::CountingInputIterator<long, long>, at_cuda_detail::cub::TransformInputIterator<bool, at::native::<unnamed>::NonZeroOp<bool>, const bool *, long>, long *, int *, at_cuda_detail::cub::ScanTileState<int, (bool)1>, at_cuda_detail::cub::NullType, at_cuda_detail::cub::NullType, int, (bool)0, (bool)0>(T2, T3, T4, T5, T6, T7, T8, T9, int, at_cuda_detail::cub::detail::vsmem_t)"
+0.1,3041616,4,760404.0,596214.5,531896,1317291,374089.6,"void precomputed_convolve_sgemm<float, (int)1024, (int)5, (int)5, (int)4, (int)3, (int)3, (int)1, (bool)0>(int, int, int, const T1 *, int, T1 *, const T1 *, kernel_conv_params, unsigned long long, int, float, float, int, bool, bool, const T1 *, const T1 *, int *)"
+0.1,3041506,108,28162.1,26047.0,20767,45503,6299.2,triton_poi_fused_add_mul_relu_rsqrt_sub_view_16
+0.1,3004176,6,500696.0,502888.0,486200,511800,10139.8,"void fft2d_r2c_32x32<float, (bool)1, (unsigned int)0, (bool)0>(float2 *, const T1 *, int, int, int, int, int, int, int, int, int, cudnn::reduced_divisor, bool, int2, int, int)"
+0.1,2891958,5,578391.6,481113.0,480345,939219,202128.9,_5x_cudnn_volta_scudnn_128x128_relu_exp_medium_nhwc_tn_v1
+0.1,2776560,250,11106.2,13135.5,1536,19231,4730.7,triton_poi_fused_convolution_relu_4
+0.1,2757269,440,6266.5,5856.0,2528,14783,2713.2,"void at::native::index_elementwise_kernel<(int)128, (int)4, void at::native::gpu_index_kernel<void at::native::index_kernel_impl<at::native::OpaqueType<(int)8>>(at::TensorIteratorBase &, c10::ArrayRef<long>, c10::ArrayRef<long>)::[lambda(char *, const char *, long) (instance 1)]>(at::TensorIteratorBase &, c10::ArrayRef<long>, c10::ArrayRef<long>, const T1 &, bool)::[lambda(int) (instance 1)]>(long, T3)"
+0.1,2654169,440,6032.2,3696.0,1408,19103,4820.8,"void at::native::vectorized_gather_kernel<(int)16, long>(char *, char *, T2 *, int, long, long, long, long, bool)"
+0.1,2547024,56,45482.6,42319.0,36223,200893,21422.6,triton_poi_fused_convolution_5
+0.1,2479855,1400,1771.3,1632.0,1216,2880,500.7,triton_poi_fused_clamp_select_3
+0.1,2478588,1400,1770.4,1632.0,1184,3008,505.0,triton_poi_fused_add_select_2
+0.1,2271134,54,42058.0,34367.0,25984,83231,16915.7,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_1
+0.1,2236254,1312,1704.5,1632.0,1184,2848,441.4,triton_poi_fused_clamp_select_1
+0.1,2219066,1312,1691.4,1600.0,1184,2848,437.2,triton_poi_fused_add_select_0
+0.1,2143680,98,21874.3,7775.5,4064,198813,34381.0,"void cudnn::engines_precompiled::nhwcToNchwKernel<float, float, float, (bool)1, (bool)0, (cudnnKernelDataType_t)0>(cudnn::engines_precompiled::nhwc2nchw_params_t<T3>, const T1 *, T2 *)"
+0.1,2067937,271,7630.8,6240.0,4032,241757,14439.4,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_14
+0.1,2034489,166,12256.0,7280.0,5824,168990,23742.0,"void gemmSN_NN_kernel<float, (int)256, (int)4, (int)2, (int)8, (int)6, (int)4, (bool)0, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<float>>(cublasGemmSmallNParams<T9, T10, T11, T1>)"
+0.1,2013287,54,37283.1,37231.5,29695,49759,4191.4,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_9
+0.1,1948297,622,3132.3,2863.5,1599,6144,1039.6,"void at_cuda_detail::cub::DeviceReduceSingleTileKernel<at_cuda_detail::cub::DeviceReducePolicy<int, unsigned long long, cuda::std::__4::plus<void>>::Policy600, at_cuda_detail::cub::TransformInputIterator<bool, at::native::<unnamed>::NonZeroOp<bool>, const bool *, long>, int *, unsigned long long, cuda::std::__4::plus<void>, int, int, cuda::std::__4::__identity>(T2, T3, T4, T5, T6, T8)"
+0.1,1632074,238,6857.5,6447.5,5760,12640,1125.2,triton_poi_fused_convolution_relu_2
+0.1,1610598,54,29825.9,25216.0,20640,55039,10171.6,triton_poi_fused__unsafe_view_cat_clone_convolution_permute_view_5
+0.1,1555467,132,11783.8,9888.0,7584,21344,4451.1,"void at_cuda_detail::cub::DeviceRadixSortOnesweepKernel<at_cuda_detail::cub::DeviceRadixSortPolicy<float, at::cuda::cub::detail::OpaqueType<(int)8>, unsigned long long>::Policy900, (bool)1, float, at::cuda::cub::detail::OpaqueType<(int)8>, unsigned long long, int, int, at_cuda_detail::cub::detail::identity_decomposer_t>(T7 *, T7 *, T5 *, const T5 *, T3 *, const T3 *, T4 *, const T4 *, T6, int, int, T8)"
+0.0,1436430,55,26116.9,24992.0,20896,42175,3965.6,triton_poi_fused_add_mul_relu_rsqrt_sub_view_15
+0.0,1326640,266,4987.4,5248.0,2208,6592,710.5,triton_poi_fused_arange_convolution_index_relu_sigmoid_2
+0.0,1313765,440,2985.8,2848.0,1503,5280,875.6,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::AUnaryFunctor<long, long, bool, at::native::<unnamed>::CompareEqFunctor<long>>, std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,1264938,416,3040.7,2624.0,1631,7936,1054.8,"void cask__5x_cudnn::computeOffsetsKernel<(bool)0, (bool)0>(cask__5x_cudnn::ComputeOffsetsParams)"
+0.0,1257101,776,1620.0,1440.0,1024,2464,447.6,"void at_cuda_detail::cub::DeviceCompactInitKernel<at_cuda_detail::cub::ScanTileState<int, (bool)1>, int *>(T1, int, T2)"
+0.0,1215824,213,5708.1,5728.0,3968,6112,212.7,triton_poi_fused_arange_convolution_index_relu_sigmoid_5
+0.0,1182412,54,21896.5,18303.5,13951,45568,8582.6,triton_poi_fused__unsafe_view_add_arange_cat_clone_expand_fill_mul_stack_view_11
+0.0,1070284,22,48649.3,40687.5,33344,81150,17832.9,"void at::native::radixSortKVInPlace<(int)-2, (int)-1, (int)128, (int)32, float, long, unsigned int>(at::cuda::detail::TensorInfo<T5, T7>, T7, T7, T7, at::cuda::detail::TensorInfo<T6, T7>, T7, bool)"
+0.0,1038058,55,18873.8,15904.0,10975,37855,7100.4,triton_poi_fused__unsafe_view_cat_clone_convolution_permute_view_13
+0.0,945066,220,4295.8,3680.0,2816,7392,1481.0,"at::native::mbtopk::computeDigitCumSum(short *, unsigned int *, unsigned int)"
+0.0,892464,220,4056.7,3231.0,2400,11232,1722.3,"void at::native::mbtopk::computeBlockDigitCounts<float, unsigned int, unsigned int, (int)1>(at::cuda::detail::TensorInfo<const T1, T2>, unsigned int, unsigned int *, unsigned int, T2, int, int, unsigned int, T3, T3 *, short *)"
+0.0,802705,55,14594.6,13120.0,9728,22400,4230.8,triton_poi_fused_add_clamp_div_exp_lift_fresh_mul_select_slice_stack_sub_unsqueeze_0
+0.0,793876,220,3608.5,3168.0,2464,5888,1073.2,"void at::native::mbtopk::computeBlockwiseWithinKCounts<unsigned int, float>(T1 *, short *, unsigned int *, unsigned int *, unsigned int, int, bool, unsigned int *, T2 *, unsigned int *, T1 *, unsigned int)"
+0.0,777336,109,7131.5,7904.0,1824,18016,5163.2,triton_poi_fused_clamp_slice_stack_view_1
+0.0,776565,54,14380.8,12032.0,9120,29663,5476.3,triton_poi_fused_add_clamp_div_exp_lift_fresh_mul_select_slice_stack_sub_unsqueeze_view_12
+0.0,769170,110,6992.5,5839.5,1792,18176,5050.6,triton_poi_fused_clamp_slice_stack_0
+0.0,739573,244,3031.0,3104.0,1568,3392,383.3,triton_poi_fused__to_copy_add_copy_mul_select_sub_zeros_like_0
+0.0,722584,54,13381.2,11376.0,9247,24672,4465.7,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_13
+0.0,612976,54,11351.4,10495.0,5120,26303,4711.7,triton_poi_fused_max_pool2d_with_indices_7
+0.0,604916,220,2749.6,2144.0,1568,6400,1115.4,"void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 3)]::operator ()() const::[lambda() (instance 4)]::operator ()() const::[lambda(long) (instance 1)]>(at::TensorIteratorBase &, const T1 &)::[lambda(int) (instance 1)]>(int, T3)"
+0.0,598553,111,5392.4,4576.0,3616,28320,2686.2,triton_poi_fused_convolution_0
+0.0,593075,109,5441.1,4832.0,1824,12192,3130.7,"void cublasLt::splitKreduce_kernel<(int)32, (int)16, int, float, float, float, float, (bool)0, float, float, float, (bool)1, (bool)0, (bool)0>(cublasLt::cublasSplitKParams<T6>, const T4 *, const T10 *, T9 *, T5 *, const T6 *, const T6 *, const T11 *, const T4 *, T11 *, void *, long, T6 *, int *, T6 *, T6 *, const T6 *, const T6 *, const T6 *, const T6 *, const T6 *)"
+0.0,533400,55,9698.2,9120.0,8128,13887,1518.7,triton_poi_fused_convolution_4
+0.0,519100,110,4719.1,3904.0,2879,8768,1803.1,"void at_cuda_detail::cub::DeviceScanByKeyKernel<at_cuda_detail::cub::DeviceScanByKeyPolicy<at_cuda_detail::cub::TransformInputIterator<unsigned int, at::native::mbtopk::BlockIdxToKey, at_cuda_detail::cub::CountingInputIterator<unsigned int, unsigned int>, long>, unsigned int, unsigned int, cuda::std::__4::plus<void>>::Policy900, at_cuda_detail::cub::TransformInputIterator<unsigned int, at::native::mbtopk::BlockIdxToKey, at_cuda_detail::cub::CountingInputIterator<unsigned int, unsigned int>, long>, unsigned int *, unsigned int *, at_cuda_detail::cub::ReduceByKeyScanTileState<unsigned int, int, (bool)1>, cuda::std::__4::equal_to<void>, cuda::std::__4::plus<void>, at_cuda_detail::cub::NullType, int, unsigned int, unsigned int>(T2, T11 *, T3, T4, T5, int, T6, T7, T8, T9)"
+0.0,504373,275,1834.1,1536.0,1120,4640,677.7,"void at::native::vectorized_elementwise_kernel<(int)2, at::native::FillFunctor<long>, std::array<char *, (unsigned long)1>>(int, T2, T3)"
+0.0,483481,154,3139.5,2848.0,1824,6048,1142.5,"void at_cuda_detail::cub::DeviceReduceKernel<at_cuda_detail::cub::DeviceReducePolicy<int, unsigned long long, cuda::std::__4::plus<void>>::Policy600, at_cuda_detail::cub::TransformInputIterator<bool, at::native::<unnamed>::NonZeroOp<bool>, const bool *, long>, unsigned long long, cuda::std::__4::plus<void>, int, cuda::std::__4::__identity>(T2, T5 *, T3, at_cuda_detail::cub::GridEvenShare<T3>, T4, T6)"
+0.0,477433,1,477433.0,477433.0,477433,477433,0.0,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_8
+0.0,476311,4,119077.8,92862.5,90494,200092,54042.3,"void implicit_convolve_sgemm<float, float, (int)1024, (int)5, (int)5, (int)3, (int)3, (int)3, (int)1, (bool)0, (bool)0, (bool)1>(int, int, int, const T1 *, int, T2 *, const T1 *, kernel_conv_params, unsigned long long, int, float, float, int, const T2 *, const T2 *, bool, bool, int, int)"
+0.0,461876,55,8397.7,7072.0,5632,14656,3032.9,"void at::native::mbtopk::gatherTopK<float, unsigned int, (int)1>(at::cuda::detail::TensorInfo<const T1, T2>, T2, T2, bool, unsigned int, T2, at::cuda::detail::TensorInfo<T1, T2>, T2, at::cuda::detail::TensorInfo<long, T2>, T2, unsigned int, unsigned int, T1 *, unsigned int *, unsigned int *, unsigned int)"
+0.0,372729,154,2420.3,2112.0,1568,3935,737.8,"void at_cuda_detail::cub::DeviceReduceSingleTileKernel<at_cuda_detail::cub::DeviceReducePolicy<int, unsigned long long, cuda::std::__4::plus<void>>::Policy600, int *, int *, int, cuda::std::__4::plus<void>, int, int, cuda::std::__4::__identity>(T2, T3, T4, T5, T6, T8)"
+0.0,366461,55,6662.9,6144.0,5088,9184,1253.0,"void <unnamed>::softmax_warp_forward<float, float, float, (int)7, (bool)0, (bool)0>(T2 *, const T1 *, int, int, int, const bool *, int, bool)"
+0.0,320924,110,2917.5,2720.0,1792,4704,878.4,"void at::native::vectorized_elementwise_kernel<(int)4, void at::native::compare_scalar_kernel<float>(at::TensorIteratorBase &, at::native::<unnamed>::OpType, T1)::[lambda(float) (instance 1)], std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,313436,187,1676.1,1504.0,1088,2816,483.7,"void <unnamed>::elementwise_kernel_with_index<int, at::native::arange_cuda_out(const c10::Scalar &, const c10::Scalar &, const c10::Scalar &, at::Tensor &)::[lambda() (instance 1)]::operator ()() const::[lambda() (instance 4)]::operator ()() const::[lambda(long) (instance 1)]>(T1, T2, function_traits<T2>::result_type *)"
+0.0,292762,8,36595.3,38799.5,19039,55263,12081.0,"void gemmSN_NN_kernel<float, (int)128, (int)2, (int)4, (int)8, (int)6, (int)4, (bool)0, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<const float>, cublasGemvTensorStridedBatched<float>>(cublasGemmSmallNParams<T9, T10, T11, T1>)"
+0.0,259355,138,1879.4,1824.0,1312,2976,371.6,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::AUnaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float>>, std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,258618,110,2351.1,2080.0,1440,4288,702.7,triton_poi_fused__to_copy_add_clamp_div_floor_lift_fresh_log2_mul_select_sqrt_sub_0
+0.0,257279,55,4677.8,4032.0,3199,8384,1504.2,"void at::native::<unnamed>::CatArrayBatchedCopy_vectorized<at::native::<unnamed>::OpaqueType<(unsigned int)8>, unsigned int, (int)1, (int)128, (int)1, (int)16, (int)2>(char *, at::native::<unnamed>::CatArrInputTensorMetadata<T1, T2, T4, T5>, at::native::<unnamed>::TensorSizeStride<T2, (unsigned int)4>, int, T2)"
+0.0,245789,55,4468.9,3839.0,3104,8960,1496.6,triton_poi_fused_convolution_relu_3
+0.0,241848,33,7328.7,6240.0,4960,12479,2734.2,"void at_cuda_detail::cub::DeviceRadixSortHistogramKernel<at_cuda_detail::cub::DeviceRadixSortPolicy<float, at::cuda::cub::detail::OpaqueType<(int)8>, unsigned long long>::Policy900, (bool)1, float, unsigned long long, at_cuda_detail::cub::detail::identity_decomposer_t>(T4 *, const T3 *, T4, int, int, T5)"
+0.0,238396,54,4414.7,3664.0,2912,8640,1660.0,triton_poi_fused__unsafe_view_add_arange_clone_expand_fill_mul_stack_view_6
+0.0,232541,3,77513.7,75839.0,75423,81279,3267.5,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_22
+0.0,230748,4,57687.0,57743.0,57439,57823,174.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_19
+0.0,230140,2,115070.0,115070.0,114846,115294,316.8,triton_poi_fused_add_mul_relu_rsqrt_sub_view_13
+0.0,228286,110,2075.3,1856.0,1344,3456,596.9,triton_poi_fused_cat_full_like_0
+0.0,226973,1,226973.0,226973.0,226973,226973,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_6
+0.0,225566,80,2819.6,2816.0,2752,2880,25.0,triton_poi_fused_add_clamp_select_4
+0.0,225504,80,2818.8,2816.0,2752,2880,26.6,triton_poi_fused_clamp_select_5
+0.0,222653,109,2042.7,1792.0,1376,3296,602.2,triton_poi_fused_bitwise_and_select_sub_0
+0.0,213980,110,1945.3,1712.0,1216,3264,599.5,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::FillFunctor<bool>, std::array<char *, (unsigned long)1>>(int, T2, T3)"
+0.0,208732,19,10985.9,9407.0,6976,17376,3963.4,"void at::native::radixSortKVInPlace<(int)-2, (int)-1, (int)32, (int)4, float, long, unsigned int>(at::cuda::detail::TensorInfo<T5, T7>, T7, T7, T7, at::cuda::detail::TensorInfo<T6, T7>, T7, bool)"
+0.0,208381,92,2265.0,2192.0,1632,3584,446.2,"void at::native::elementwise_kernel<(int)128, (int)2, void at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<float>>(at::TensorIteratorBase &, const T1 &)::[lambda(int) (instance 1)]>(int, T3)"
+0.0,204095,54,3779.5,3168.0,2528,7136,1406.5,triton_poi_fused__unsafe_view_add_arange_clone_expand_fill_mul_stack_view_7
+0.0,193213,1,193213.0,193213.0,193213,193213,0.0,triton_poi_fused_convolution_11
+0.0,186076,92,2022.6,1968.0,1408,3168,404.8,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::CUDAFunctor_add<float>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,184285,1,184285.0,184285.0,184285,184285,0.0,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_11
+0.0,175166,1,175166.0,175166.0,175166,175166,0.0,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_10
+0.0,169885,81,2097.3,1984.0,1408,3296,506.3,"void at::native::vectorized_elementwise_kernel<(int)2, at::native::CUDAFunctorOnOther_add<long>, std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,168733,2,84366.5,84366.5,71455,97278,18259.6,triton_poi_fused_convolution_6
+0.0,168444,55,3062.6,2624.0,1984,5664,1086.5,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::sigmoid_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 2)]::operator ()() const::[lambda() (instance 2)]::operator ()() const::[lambda(float) (instance 1)], std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,165694,110,1506.3,1312.0,1056,2464,478.5,"void at_cuda_detail::cub::DeviceScanByKeyInitKernel<at_cuda_detail::cub::ReduceByKeyScanTileState<unsigned int, int, (bool)1>, at_cuda_detail::cub::TransformInputIterator<unsigned int, at::native::mbtopk::BlockIdxToKey, at_cuda_detail::cub::CountingInputIterator<unsigned int, unsigned int>, long>>(T1, T2, std::iterator_traits<T2>::value_type *, unsigned int, int)"
+0.0,160734,1,160734.0,160734.0,160734,160734,0.0,triton_poi_fused_convolution_relu_12
+0.0,158750,1,158750.0,158750.0,158750,158750,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_2
+0.0,150495,54,2786.9,2368.0,1920,5152,1001.5,triton_poi_fused__unsafe_view_add_arange_clone_expand_fill_mul_stack_view_8
+0.0,146747,54,2717.5,2320.0,1855,4608,970.8,triton_poi_fused__unsafe_view_add_arange_clone_expand_fill_mul_stack_view_10
+0.0,146304,54,2709.3,2320.0,1856,4576,952.7,triton_poi_fused__unsafe_view_add_arange_clone_expand_fill_mul_stack_view_9
+0.0,140255,75,1870.1,1792.0,1280,2912,417.9,"void at::native::unrolled_elementwise_kernel<at::native::CUDAFunctorOnOther_add<long>, std::array<char *, (unsigned long)2>, (int)4, TrivialOffsetCalculator<(int)1, unsigned int>, TrivialOffsetCalculator<(int)1, unsigned int>, at::native::memory::LoadWithoutCast, at::native::memory::StoreWithoutCast>(int, T1, T2, T4, T5, T6, T7)"
+0.0,133503,54,2472.3,2336.0,1792,3552,483.1,triton_poi_fused__to_copy_div_mul_scalar_tensor_stack_unbind_0
+0.0,130238,6,21706.3,20464.0,20064,24512,2168.5,volta_sgemm_32x32_sliced1x4_tn
+0.0,122687,6,20447.8,20176.0,19007,23040,1425.8,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_16
+0.0,120767,1,120767.0,120767.0,120767,120767,0.0,triton_poi_fused_add_convolution_mul_relu_rsqrt_sub_view_20
+0.0,117373,55,2134.1,1856.0,1472,3424,689.5,"void at::native::mbtopk::computeBlockwiseKthCounts<unsigned int>(T1 *, short *, unsigned int, unsigned int, unsigned int *)"
+0.0,104126,2,52063.0,52063.0,52031,52095,45.3,triton_poi_fused__to_copy__unsafe_index_add_arange_clamp_div_lift_fresh_mul_new_full_select_sub_unsqueeze_view_0
+0.0,103614,11,9419.5,9440.0,9280,9568,111.1,triton_poi_fused_add_mul_relu_rsqrt_sub_view_17
+0.0,99999,1,99999.0,99999.0,99999,99999,0.0,triton_poi_fused_add_max_pool2d_with_indices_mul_relu_rsqrt_sub_view_3
+0.0,98555,55,1791.9,1536.0,1216,2975,588.9,triton_poi_fused_add_cat_0
+0.0,97631,1,97631.0,97631.0,97631,97631,0.0,volta_sgemm_64x64_tn
+0.0,90016,5,18003.2,21472.0,5408,21664,7079.9,triton_poi_fused_convolution_2
+0.0,89567,7,12795.3,17440.0,4000,20895,7773.1,triton_poi_fused_convolution_1
+0.0,83326,55,1515.0,1312.0,1055,2432,487.7,"void at::native::mbtopk::fill<unsigned int, unsigned int>(T1 *, T1, T2)"
+0.0,79615,1,79615.0,79615.0,79615,79615,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_9
+0.0,78651,33,2383.4,2048.0,1663,3872,798.1,"at::native::<unnamed>::fill_reverse_indices_kernel(long *, int, at::cuda::detail::IntDivider<unsigned int>)"
+0.0,76990,18,4277.2,4175.5,3904,4864,308.4,"void at::native::vectorized_elementwise_kernel<(int)4, void at::native::compare_scalar_kernel<double>(at::TensorIteratorBase &, at::native::<unnamed>::OpType, T1)::[lambda(double) (instance 1)], std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,74557,33,2259.3,1952.0,1568,3648,735.1,"void at_cuda_detail::cub::DeviceRadixSortExclusiveSumKernel<at_cuda_detail::cub::DeviceRadixSortPolicy<float, at::cuda::cub::detail::OpaqueType<(int)8>, unsigned long long>::Policy900, unsigned long long>(T2 *)"
+0.0,74078,20,3703.9,3712.0,3488,3936,115.5,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::DivFunctor<float>>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,72224,23,3140.2,2976.0,2144,4864,701.1,"void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 3)]::operator ()() const::[lambda() (instance 4)]::operator ()() const::[lambda(long) (instance 1)], std::array<char *, (unsigned long)2>, (int)4, TrivialOffsetCalculator<(int)1, unsigned int>, TrivialOffsetCalculator<(int)1, unsigned int>, at::native::memory::LoadWithCast<(int)1>, at::native::memory::StoreWithCast<(int)1>>(int, T1, T2, T4, T5, T6, T7)"
+0.0,57567,1,57567.0,57567.0,57567,57567,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_18
+0.0,49056,6,8176.0,8192.0,7520,9280,621.4,"void at::native::reduce_kernel<(int)512, (int)1, at::native::ReduceOp<double, at::native::func_wrapper_t<double, at::native::MinNanFunctor<double>>, unsigned int, double, (int)4, (int)4>>(T3)"
+0.0,48319,6,8053.2,7856.0,7424,9504,735.3,"void at::native::reduce_kernel<(int)512, (int)1, at::native::ReduceOp<double, at::native::func_wrapper_t<double, at::native::MaxNanFunctor<double>>, unsigned int, double, (int)4, (int)4>>(T3)"
+0.0,48159,1,48159.0,48159.0,48159,48159,0.0,triton_poi_fused_convolution_12
+0.0,47679,1,47679.0,47679.0,47679,47679,0.0,triton_poi_fused_convolution_7
+0.0,42047,1,42047.0,42047.0,42047,42047,0.0,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_9
+0.0,40511,5,8102.2,8224.0,7648,8288,260.3,triton_poi_fused_add_mul_relu_rsqrt_sub_view_23
+0.0,39487,1,39487.0,39487.0,39487,39487,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_24
+0.0,38688,12,3224.0,3232.0,3008,3360,111.8,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::BinaryFunctor<float, float, bool, at::native::<unnamed>::CompareEqFunctor<float>>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,38461,12,3205.1,3167.5,3008,3360,140.2,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::AUnaryFunctor<float, float, bool, at::native::<unnamed>::CompareEqFunctor<float>>, std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,35327,1,35327.0,35327.0,35327,35327,0.0,triton_poi_fused_convolution_relu_7
+0.0,34623,12,2885.3,2912.0,2752,2976,79.3,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::AbsFunctor<float>, std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,34207,1,34207.0,34207.0,34207,34207,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_26
+0.0,27712,6,4618.7,4800.0,3808,4864,413.1,"void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 3)]::operator ()() const::[lambda() (instance 6)]::operator ()() const::[lambda(double) (instance 1)], std::array<char *, (unsigned long)2>, (int)4, TrivialOffsetCalculator<(int)1, unsigned int>, TrivialOffsetCalculator<(int)1, unsigned int>, at::native::memory::LoadWithCast<(int)1>, at::native::memory::StoreWithCast<(int)1>>(int, T1, T2, T4, T5, T6, T7)"
+0.0,27136,6,4522.7,4592.0,4352,4608,120.9,"void at::native::vectorized_elementwise_kernel<(int)2, at::native::BinaryFunctor<double, double, double, at::native::binary_internal::DivFunctor<double>>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,24992,1,24992.0,24992.0,24992,24992,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_25
+0.0,24672,1,24672.0,24672.0,24672,24672,0.0,triton_poi_fused_add_clamp_div_exp_lift_fresh_mul_select_slice_stack_sub_unsqueeze_view_15
+0.0,22560,8,2820.0,2816.0,2784,2848,20.5,triton_poi_fused_add_clamp_select_1
+0.0,22431,8,2803.9,2800.0,2783,2848,23.9,triton_poi_fused_clamp_select_0
+0.0,19680,6,3280.0,3312.0,3168,3360,77.7,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::BinaryFunctor<bool, bool, bool, at::native::BitwiseAndFunctor<bool>>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,19680,6,3280.0,3328.0,3168,3360,87.6,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::BinaryFunctor<bool, bool, bool, at::native::binary_internal::MulFunctor<bool>>, std::array<char *, (unsigned long)3>>(int, T2, T3)"
+0.0,17824,6,2970.7,3008.0,2848,3040,74.1,"void at::native::vectorized_elementwise_kernel<(int)4, at::native::ceil_kernel_cuda(at::TensorIteratorBase &)::[lambda() (instance 1)]::operator ()() const::[lambda() (instance 2)]::operator ()() const::[lambda(float) (instance 1)], std::array<char *, (unsigned long)2>>(int, T2, T3)"
+0.0,16480,1,16480.0,16480.0,16480,16480,0.0,triton_poi_fused_add_mul_relu_rsqrt_sub_view_21
+0.0,14528,4,3632.0,3072.0,2816,5568,1302.9,"void cudnn::cnn::kern_precompute_indices<(bool)0>(int *, int, int, int, int, int)"
+0.0,13024,1,13024.0,13024.0,13024,13024,0.0,triton_poi_fused__unsafe_view_add_arange_cat_clone_expand_fill_mul_stack_view_3
+0.0,13024,1,13024.0,13024.0,13024,13024,0.0,triton_poi_fused_convolution_relu_8
+0.0,11616,1,11616.0,11616.0,11616,11616,0.0,triton_poi_fused__to_copy__unsafe_index_add_arange_convolution_mul_unsqueeze_8
+0.0,9632,1,9632.0,9632.0,9632,9632,0.0,triton_poi_fused_convolution_13
+0.0,8704,3,2901.3,2976.0,2720,3008,157.9,triton_poi_fused_clamp_select_2
+0.0,8480,3,2826.7,2848.0,2784,2848,37.0,triton_poi_fused_add_clamp_select_3
+0.0,8448,3,2816.0,2816.0,2816,2816,0.0,triton_poi_fused_add_clamp_select_5
+0.0,8352,3,2784.0,2784.0,2784,2784,0.0,triton_poi_fused_clamp_select_4
+0.0,6560,1,6560.0,6560.0,6560,6560,0.0,triton_poi_fused__unsafe_view_cat_clone_convolution_permute_view_14
+0.0,6336,1,6336.0,6336.0,6336,6336,0.0,triton_poi_fused_convolution_3
+0.0,5536,1,5536.0,5536.0,5536,5536,0.0,triton_poi_fused_convolution_relu_9
+0.0,5216,1,5216.0,5216.0,5216,5216,0.0,triton_red_fused_max_0
+0.0,3744,1,3744.0,3744.0,3744,3744,0.0,triton_poi_fused_convolution_relu_10
+0.0,3584,1,3584.0,3584.0,3584,3584,0.0,triton_poi_fused__to_copy_add_mul_unsqueeze_2
+0.0,3392,1,3392.0,3392.0,3392,3392,0.0,triton_poi_fused_max_pool2d_with_indices_4
+0.0,3136,1,3136.0,3136.0,3136,3136,0.0,triton_poi_fused_bitwise_and_ge_select_sub_0
+0.0,3136,1,3136.0,3136.0,3136,3136,0.0,triton_poi_fused_stack_unbind_0
+0.0,2912,1,2912.0,2912.0,2912,2912,0.0,triton_per_fused_max_1
+0.0,2592,1,2592.0,2592.0,2592,2592,0.0,triton_poi_fused__unsafe_view_add_arange_clone_expand_fill_mul_stack_view_0
