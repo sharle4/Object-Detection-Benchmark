@@ -1,0 +1,7 @@
+model,short_name,submodule,cuda_time_ms,cpu_time_ms,calls,percent_of_labeled_cuda
+"RT-DETR (HF, R101)",rtdetr_hf_r101,PostProcess,20.371965000000003,0.0,10,100.0
+"RT-DETR (HF, R101)",rtdetr_hf_r101,PostProcess,0.0,188.3287210000001,10,0.0
+"RT-DETR (HF, R101)",rtdetr_hf_r101,Backbone,0.0,0.0,0,0.0
+"RT-DETR (HF, R101)",rtdetr_hf_r101,Encoder,0.0,0.0,0,0.0
+"RT-DETR (HF, R101)",rtdetr_hf_r101,Decoder,0.0,0.0,0,0.0
+"RT-DETR (HF, R101)",rtdetr_hf_r101,Head,0.0,0.0,0,0.0

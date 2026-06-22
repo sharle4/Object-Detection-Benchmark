@@ -1,0 +1,40 @@
+protocol:
+  dataset: COCO val2017
+  subset_size: 2000
+  subset_seed: 42
+  batch_size: 1
+  warmup_iters: 50
+  timed_iters: 1000
+  latency_timer: torch.cuda.Event
+  gpu_required: NVIDIA Tesla T4
+  postprocessing_included: true
+  nms_included_or_marked: true
+  precision: amp_fp16
+  dry_run: false
+model:
+  name: RT-DETR (HF, R101)
+  short_name: rtdetr_hf_r101
+  family: RT-DETR-HF
+  paradigm: transformer
+  checkpoint: PekingU/rtdetr_r101vd
+  has_nms: false
+  postprocess_included: true
+  submodule_labels:
+  - Backbone
+  - Encoder
+  - Decoder
+  - Head
+  - PostProcess
+  missing_optional_hook_labels: []
+environment:
+  python: 3.12.13
+  platform: Linux-6.6.122+-x86_64-with-glibc2.35
+  torch: 2.11.0+cu128
+  cuda_runtime: '12.8'
+  gpu: Tesla T4
+  gpu_mem_gb: 14.56317138671875
+paths:
+  coco_images_dir: /content/coco/val2017
+  coco_root: null
+  ann_file: /content/coco/annotations/instances_val2017.json
+  subset_ids_file: null

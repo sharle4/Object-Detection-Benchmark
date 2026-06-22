@@ -1,0 +1,5 @@
+model,short_name,component,time_ms,percent_of_estimated_total,source
+"RT-DETR ORT+TensorRT (R101, FP32)",rtdetr_ort_trt_r101_fp32,gpu_compute,0.0,0.0,torch.profiler kernels.csv; improve with Nsight Compute ncu_summary.txt
+"RT-DETR ORT+TensorRT (R101, FP32)",rtdetr_ort_trt_r101_fp32,memory_transfer,0.0,0.0,torch.profiler copy/memcpy events; improve with Nsight Systems nsys_stats.txt
+"RT-DETR ORT+TensorRT (R101, FP32)",rtdetr_ort_trt_r101_fp32,kernel_launch_overhead,0.0,0.0,requires Nsight Systems for precise value
+"RT-DETR ORT+TensorRT (R101, FP32)",rtdetr_ort_trt_r101_fp32,cpu_python,0.0,0.0,torch.profiler CPU total minus labeled CUDA approximation; improve with py-spy

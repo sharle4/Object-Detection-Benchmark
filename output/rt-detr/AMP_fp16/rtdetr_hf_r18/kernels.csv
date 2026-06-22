@@ -1,0 +1,6 @@
+model,short_name,rank,kernel_name,self_cuda_time_ms,cpu_time_ms,calls,cuda_mem_mb
+"RT-DETR (HF, R18)",rtdetr_hf_r18,1,aten::cudnn_convolution,55.29973399999737,58.009495000000854,690,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,2,aten::copy_,33.2910019999986,96.20367399999989,3070,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,3,"void at::native::vectorized_elementwise_kernel<4, at::native::float16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::float16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",19.339565999998687,0.0,2490,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,4,aten::mul,15.863461999997876,27.378046000001014,920,0.0
+"RT-DETR (HF, R18)",rtdetr_hf_r18,5,aten::add,12.89614299999913,29.15756600000068,930,0.0

@@ -1,0 +1,6 @@
+model,short_name,rank,kernel_name,self_cuda_time_ms,cpu_time_ms,calls,cuda_mem_mb
+"RT-DETR (HF, R50)",rtdetr_hf_r50,1,turing_fp16_s1688gemm_fp16_128x128_ldg8_f2f_tn,14.796226999999853,0.0,380,0.0
+"RT-DETR (HF, R50)",rtdetr_hf_r50,2,sm75_xmma_fprop_implicit_gemm_f16f16_f16f32_f32_nhwckrsc_nhwc_tilesize128x128x64_stage1_warpsize2x2x1_g1_tensor16x8x8_t1r3s3_execute_kernel__5x_cudnn,10.185737000000001,0.0,70,0.0
+"RT-DETR (HF, R50)",rtdetr_hf_r50,3,aten::copy_,8.758957999999923,113.72512800000003,70,0.0
+"RT-DETR (HF, R50)",rtdetr_hf_r50,4,Memcpy HtoD (Pageable -> Device),8.704143000000013,0.0,20,0.0
+"RT-DETR (HF, R50)",rtdetr_hf_r50,5,_5x_cudnn_turing_fp16_s1688cudnn_fp16_256x64_sliced1x2_ldg8_relu_f2f_exp_small_nhwc_tn_v1,7.92953299999977,0.0,110,0.0
