@@ -1,0 +1,3 @@
+[submodule "models/detr/dn_detr_r50/vendor"]
+	path = models/detr/dn_detr_r50/vendor
+	url = https://github.com/IDEA-Research/DN-DETR.git

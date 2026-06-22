@@ -1,0 +1,19 @@
+{
+    "model_name": "faster_rcnn_r50_v2_amp",
+    "hardware": "T4",
+    "metrics": {
+        "mAP": 0.0,
+        "latency_ms": {
+            "p50": 49.27782440185547,
+            "p90": 54.27406692504883,
+            "p99": 66.02147193908691
+        }
+    },
+    "macro_profiling_ms": {
+        "backbone": 0.0,
+        "fpn": 0.0,
+        "rpn": 0.0,
+        "roi_head": 0.0,
+        "post_process": 0.0
+    }
+}

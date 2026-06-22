@@ -1,0 +1,19 @@
+{
+    "model_name": "faster_rcnn_r50_fuse_bn",
+    "hardware": "T4",
+    "metrics": {
+        "mAP": 0.0,
+        "latency_ms": {
+            "p50": 47.781375885009766,
+            "p90": 52.74455108642578,
+            "p99": 64.04890655517578
+        }
+    },
+    "macro_profiling_ms": {
+        "backbone": 0.0,
+        "fpn": 0.0,
+        "rpn": 0.0,
+        "roi_head": 0.0,
+        "post_process": 0.0
+    }
+}
