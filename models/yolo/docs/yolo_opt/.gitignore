@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model weights (too big for git — download separately)
+weights/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.ts.pt
+
+# Calibration cache
+calib.cache
+
+# Results / outputs
+results/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
