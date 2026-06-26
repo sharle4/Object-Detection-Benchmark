@@ -1,0 +1,30 @@
+[torch.profiler] model=efficientdet_d4  variant=torchscript_fp16  run_id=20260621_051450
+loading annotations into memory...
+Done (t=0.69s)
+creating index...
+index created!
+  data        : 250 images
+Unable to import quantization op. Please install modelopt library (https://github.com/NVIDIA/TensorRT-Model-Optimizer?tab=readme-ov-file#installation) to add support for compiling quantized models
+Unable to import quantize op. Please install modelopt library (https://github.com/NVIDIA/TensorRT-Model-Optimizer?tab=readme-ov-file#installation) to add support for compiling quantized models
+TensorRT-LLM is not installed. Please install TensorRT-LLM or set TRTLLM_PLUGINS_PATH to the directory containing libnvinfer_plugin_tensorrt_llm.so to use converters for torch.distributed ops
+[FP16] Autocast wrapper created (dtype=torch.float16).
+  Weights kept in FP32, conv/matmul computed in FP16 on Tensor Cores.
+WARNING:py.warnings:/usr/local/lib/python3.13/site-packages/torch/jit/_trace.py:1310: TracerWarning: Output nr 1. of the traced function does not match the corresponding output of the Python function. Detailed error:
+Tensor-likes are not close!
+
+Mismatched elements: 338 / 600 (56.3%)
+Greatest absolute difference: 457.7724609375 at index (0, 62, 0) (up to 1e-05 allowed)
+Greatest relative difference: 76.19576569911658 at index (0, 23, 0) (up to 1e-05 allowed)
+  _check_trace(
+
+[TorchScript] [OK] Graph captured via torch.jit.trace
+[TorchScript] [OK] Freeze applied (weights inlined, constant folding)
+[TorchScript] [OK] optimize_for_inference (Conv+BN+ReLU fusion)
+  -> The first forward call finalizes JIT optimizations (warmup).
+  model built : RecursiveScriptModule
+  warmup      : 20 iterations (outside profile)
+  profile     : 100 active iterations
+  trace OK    : 1 file(s), total 952.6 MB
+    efficientdet_d4_torchscript_fp16.1782011800427327863.pt.trace.json  (952.6 MB)
+  summaries   : 3 .txt files saved
+  ops_table   : 175 rows saved

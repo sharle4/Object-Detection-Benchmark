@@ -1,0 +1,42 @@
+# Dependencies for the one-stage dense detection family.
+# Install: pip install -r models/onestage/requirements.txt
+
+# ---- Deep learning core ----
+torch>=2.0.0
+torchvision>=0.15.0     # RetinaNet R50/R101, FCOS R50
+
+# ---- Detection backbones ----
+effdet                  # EfficientDet D4/D5/D6 (pulls timm as a sub-dep)
+timm>=0.9.0             # EfficientNet backbones for effdet
+
+# ---- Dataset and evaluation ----
+# Windows hint: if pycocotools fails, use:  pip install pycocotools-windows
+pycocotools
+opencv-python-headless
+pillow
+
+# ---- Numerical and utilities ----
+numpy
+pandas
+psutil                  # adaptive batch sizing from free RAM/VRAM
+tqdm
+
+# ---- Profiling ----
+tensorboard             # consume torch.profiler `.pt.trace.json`
+nvtx                    # NVIDIA Nsight color annotations (optional)
+
+# ---- ONNX ----
+onnx
+onnxruntime-gpu
+onnxsim
+
+# ---- TensorRT acceleration stack ----
+# pip resolves these in coherence with `torch` above on Linux/Colab.
+# Not available on Windows out of the box -- the corresponding optimization
+# variants are SKIPPED by the runner when torch_tensorrt is not importable.
+tensorrt
+torch-tensorrt
+
+# ---- Cloud orchestration ----
+# Required only for the modal_* scripts; not used by the local pipeline.
+modal

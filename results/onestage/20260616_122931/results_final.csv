@@ -1,0 +1,2 @@
+model,variant,status,mean_ms,std_ms,fps,speedup,AP,AP50,AP75,n_modules,profiled,duration_s,error
+efficientdet_d4,trt_fp16,OK,47.066,1.747,21.25,,0.4474,0.6347,0.4725,0,199 ops,2609.3,
